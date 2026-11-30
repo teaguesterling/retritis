@@ -3,13 +3,13 @@ name: duckeye-workflow
 description: >-
   Use this skill when the user asks about reading, rendering, searching,
   navigating, or converting documents (markdown, HTML, PDF, DOCX, EPUB, LaTeX,
-  Jupyter notebooks, man pages, ZIM archives) or source code ASTs (Python, Rust,
+  Jupyter notebooks, ZIM archives) or source code ASTs (Python, Rust,
   Go, C/C++, JS/TS, Java, Kotlin, Swift, Ruby, PHP, Lua, Bash, etc. via sitting_duck)
   in the terminal, or when inspecting structured data files (parquet, CSV, JSON,
   YAML, TOML, XLSX, ZIP, git logs). Also activate when querying code by CSS
   selectors (-Q), or when the user mentions duckeye, dep, der, sitting_duck, or
   duck_block_utils.
-version: 0.23.2
+version: 0.26.0
 ---
 
 # duckeye — Terminal Document & Source AST Reader
@@ -35,6 +35,8 @@ der FILE                            # force raw data / tabular AST output
 duckeye 'git://README.md@v0.12.0'   # read historical version from git
 duckeye -P 1-5 manual.pdf           # page range of a PDF
 duckeye main.py                     # render Python AST with syntax code blocks
+duckeye -n main.py                  # same, each line prefixed with its FILE line (cat -n)
+duckeye -n -Q 'return_statement' main.py   # statement matches, cited as file:line
 cat FILE | duckeye -                # read from stdin (sniffs format, shebangs, & PDF magic)
 duckeye -f html page.txt            # override format detection
 duckeye -d -D FILE                  # -D undoes an earlier -d (e.g. set by der)
@@ -52,6 +54,7 @@ duckeye -Q '.class#Calculator' FILE # extract specific class & methods
 duckeye -Q '.func:async' FILE       # extract async functions
 duckeye -Q '.func[name^=test_]' FILE # extract test functions
 duckeye -T 'src/**/*.py'            # glob outline across multiple source files
+# Known issue (v0.26.0): use one file at a time; a glob mixes the outlines.
 duckeye -d 'data/*.parquet'         # aggregate raw data over multiple files
 ```
 
@@ -88,6 +91,12 @@ duckeye -o install.txt -S Install FILE       # -o picks the destination
 
 Data files (`.parquet`, `.csv`, `.tsv`, `.json`, `.yaml`, `.toml`, `.xlsx`, `.zip`, `.git`) automatically default to raw table mode without needing `-d`!
 
+`-d` on a **document** gives that document's duck_blocks as rows — `kind`, `element_type`,
+`content`, `level`, `encoding`, `attributes`, `element_order` — which is how you query a
+page's structure with SQL rather than read it. `-z` and `-Z` read a document the same way,
+so `duckeye -z notes.md` summarizes those columns and `duckeye -Z notes.md` profiles them.
+`.pdf` under `-d` stays pages, not blocks.
+
 ```sh
 duckeye data.parquet                # auto-detects data mode (DuckDB box renderer)
 duckeye data.csv
@@ -96,6 +105,8 @@ duckeye -z data.parquet             # quick column summary (min, max, avg, quant
 duckeye -Z data.parquet             # smart column profile (sparklines, category frequencies, null %)
 duckeye -Z -w "category = 'tools'" products.parquet  # profile filtered subset
 der app.js                          # force raw AST table mode
+duckeye -d notes.md                 # a document's duck_blocks, one row per block
+duckeye -d -w "element_type = 'heading'" notes.md  # just its headings
 duckeye -d -Q '.call#eval' app.js   # query code AST nodes as table with line numbers & peek text
 duckeye config.yaml                 # YAML as data table
 duckeye spreadsheet.xlsx            # Excel spreadsheet
@@ -104,8 +115,32 @@ duckeye archive.zip                 # inspect zip archive contents
 duckeye .git                        # inspect git commit log
 duckeye -d -f lines script.sh       # inspect file with line numbers & offsets
 duckeye -w "score > 90" data.parquet  # -w implies data mode, full SQL WHERE syntax
-duckeye -n 20 huge.csv              # limit rows
+duckeye -l 20 huge.csv              # limit rows
+duckeye -c 'Name,Model ID' data.csv # keep only these columns (names quoted for you)
 ```
+
+#### A document's tables as data
+
+`-E` selects a block and reads it as data, so a markdown or HTML table becomes rows with
+its header as column names, and the cells are typed. `-x` does the same for a `-Q`
+selection. With no selection, `-x` reads the document's only table, and fails loud on
+zero or several (`-d` still gives every block). `-w`, `-c`, `-l`, `-z` and `-t`
+then work on those rows exactly as on a csv. FILE may come before or after the flags.
+
+```sh
+duckeye -E table:1 -t csv report.md                 # first table as CSV
+duckeye report.md -E table:2 -w "status='PASS'" -c test,status
+duckeye -E 'table#my-info' -t json page.html        # a table by its id
+duckeye -E code:1 notes.md                          # a ```csv fence as rows
+duckeye -x -t json one-table.md                     # the document's only table
+cat page.html | duckeye -E table:1 -f html -        # stdin needs -f
+duckeye -d -Q table report.md                       # the table BLOCKS, one row each
+```
+
+`-x` refuses a selection holding more than one table: two tables have no shared columns.
+Pick one with `-E table:N`. `KIND:N` counts block-level elements only, so an inline
+`` `code` `` span is never `code:1`; select an inline element with `-Q`. `-w`, `-x`, `-E` and
+`-c` do not combine with `-T`, `-S` or `-s` yet, and say so rather than being ignored.
 
 `.toml` is in the table above but **does not read on the shipped DuckDB** — the `toml`
 extension is unpublished for it (duckeye tracks this in `DUCKEYE_UNPUBLISHED`), so
@@ -151,10 +186,22 @@ duckeye -T 'zim://wiki.zim/Chlorophyll'  # TOC within one article
 duckeye 'zim://wiki.zim/_assets_/doc.pdf' # read embedded PDFs in ZIM
 ```
 
+### Style sheets (`--sheet`)
+
+```sh
+# Apply a DCS sheet (dmb extension) before -T, -S, -s, -Q and -t. The file is not edited.
+printf '#changelog { -dcs-prune: section; }\n' > trim.dcs
+duckeye --sheet trim.dcs -t md README.md
+# A rule dmb cannot use warns on stderr with line:column; the document still renders.
+# Missing, not a regular file or no read permission: exit 64. Not UTF-8 or DuckDB cannot read it: exit 1.
+# Exit 64 with a second --sheet, -d, -r, -z, -Z, -x, -E, -w, -c, a data file,
+# an archive listing, or -R on source code.
+```
+
 ### Piping and scripting
 
 ```sh
-# Exit codes: 0=ok, 1=no match/error, 2=unsupported format, 3=needs pandoc, 64=usage
+# Exit codes: 0=ok, 1=no match/error, 2=unsupported format or a needed extension does not load, 64=usage
 duckeye -s 'BREAKING' CHANGELOG.md || echo 'safe to upgrade'
 
 # Interactive fuzzy section picker
@@ -227,7 +274,7 @@ duckeye -T --json docs/architecture.md
    sections or functions. This avoids dumping entire large files or codebases into context.
 
 3. **Prefer duckeye over `cat` for non-plaintext files** — PDF, DOCX, EPUB, HTML,
-   LaTeX, notebooks, man pages, and source code files (Python, Rust, Go, JS/TS, etc.)
+   LaTeX, notebooks, and source code files (Python, Rust, Go, JS/TS, etc.)
    are all parsed into clean, structured blocks.
 
 4. **Use `-Q` for code exploration** — CSS selectors (`.func`, `.class#Name`, `.func:async`, `.func[name^=test_]`)
@@ -263,8 +310,7 @@ duckeye -T --json docs/architecture.md
 | `.json` | Pandoc AST |
 | `.zim`, `zim://…` | `zim` DuckDB extension (handles HTML, markdown, and embedded PDFs) |
 | `.py` `.rs` `.go` `.c` `.cpp` `.js` `.ts` `.java` `.kt` `.cs` `.swift` `.rb` `.php` `.lua` `.r` `.sh` `.zig` `.dart` `.sql` `.gql` `.tf` `.css` (27 languages) | `sitting_duck` DuckDB extension (Tree-sitter AST to duck_blocks & CSS selector engine) |
-| `.docx` `.odt` `.epub` `.org` `.tex` `.rtf` `.textile` `.mediawiki` `.ipynb` | `panduck` — native, no `pandoc(1)` |
-| `.rst` `.man` `.1`–`.9` | `pandoc(1)` — the only two routes that still need it |
+| `.docx` `.odt` `.epub` `.org` `.tex` `.rtf` `.textile` `.mediawiki` `.ipynb` `.rst` | `panduck` — native, no `pandoc(1)` |
 | anything under `-d` | DuckDB reader (parquet, csv, json, yaml, xlsx, pdf, zip, git, lines, ast, …; `toml` is unpublished — see above) |
 
 ---
@@ -281,6 +327,20 @@ duckeye -T --json docs/architecture.md
 | `DUCKEYE_COMMUNITY` | _(list)_ | Extensions `--init` installs from the community repo |
 | `COLUMNS` | `auto` | Column width for table rendering & profiling |
 | `NO_COLOR` | _(unset)_ | Set to disable colour. Escapes only — never the output format |
+| `DUCKEYE_AGENT` | _(unset)_ | Pass DuckDB's agent mode through instead of clearing it. See below |
+
+**`DUCKEYE_AGENT` — agent mode is opt-in, and off is the right default for most agents.**
+DuckDB 2.0 turns on its own agent mode whenever `AI_AGENT` or `CLAUDECODE` is set and
+stdout is not a terminal, which is every call duckeye makes. duckeye clears those two
+variables by default, so **its output is the same bytes for a human and for an agent** —
+that determinism is what lets you compare a run against a colleague's, or against CI.
+
+Set `DUCKEYE_AGENT=1` to let it through. Then `duckdb` renders as it would if you had
+called it yourself: `-t md -d` labels columns with their types (`| id:BIGINT |` rather
+than `| id |`), and errors arrive as JSON you can parse rather than as prose. Nothing
+else changes — `box`, `jsonlines`, `csv` and `json` are byte-identical either way, and
+document rendering is untouched. `0`, `no`, `false` and `off` read as off. Needs
+DuckDB 2.0+.
 
 ### Configuring `-F` and `-R`
 
@@ -292,12 +352,14 @@ the built-in defaults; they point at local daemons and are not worth memorising.
 | Variable | Purpose |
 |---|---|
 | `DUCKEYE_LLM_SOCKET` | Unix socket of a local LLM daemon, for `-F` / `--find` |
-| `DUCKEYE_LLM_ENDPOINT` | HTTP base URL instead of a socket. A URL containing `/v1` is treated as OpenAI-shaped (`/chat/completions`); anything else as Ollama-shaped (`/api/generate`) |
+| `DUCKEYE_LLM_API` | Request shape `-F` sends to the socket: `ollama` (default, `/api/generate`) or `openai` (`/v1/chat/completions`). `-F` sends the socket a key only from `DUCKEYE_LLM_KEY` / `DUCKEYE_API_KEY`, and only when `DUCKEYE_LLM_SOCKET` is set |
+| `DUCKEYE_LLM_ENDPOINT` | HTTP base URL instead of a socket. A URL containing `/v1`, or whose host equals `DUCKEYE_TIINY_HOST`, is treated as OpenAI-shaped (`/chat/completions`); anything else as Ollama-shaped (`/api/generate`) |
 | `DUCKEYE_LLM_MODEL` | Model name to request for `-F` |
 | `DUCKEYE_RERANK_SOCKET` | Unix socket of a cross-encoder reranker, for `-R` / `--rank` |
-| `DUCKEYE_RERANK_ENDPOINT` | HTTP base URL instead of a socket; `-R` posts to `<endpoint>/v1/rerank` |
+| `DUCKEYE_RERANK_ENDPOINT` | HTTP base URL instead of a socket. A URL containing `/v1`, or whose host equals `DUCKEYE_TIINY_HOST`, is treated as OpenAI-shaped (`/embeddings`); anything else gets `<endpoint>/v1/rerank` |
 | `DUCKEYE_RERANK_MODEL` | Model name to request for `-R` |
-| `DUCKEYE_LLM_KEY` / `DUCKEYE_API_KEY` | Bearer token for either endpoint |
+| `DUCKEYE_TIINY_HOST` | `<host>[:<port>]` of a Tiiny Pocket. Unset (the default), nothing is probed. A lowercase `http://` prefix is accepted; any other form refuses. Set, `-F` and `-R` probe `http://<host>/v1` only when no socket file exists, the endpoint variable is empty, the local default port (11434 for `-F`, 8001 for `-R`) does not answer, and a key is found. A device URL in an endpoint variable needs `/v1`, unless its host equals this |
+| `DUCKEYE_LLM_KEY` / `DUCKEYE_API_KEY` | Bearer token for `-F` and `-R`. Goes only to an endpoint, socket or `DUCKEYE_TIINY_HOST` you name: the default local ports and default socket paths get no key. A discovered Tiiny key goes only to `http://<DUCKEYE_TIINY_HOST>` |
 
 `-F` and `-R` are independent: configuring one does not configure the other, and a selector
 query (`-Q`) needs neither.
@@ -319,9 +381,8 @@ duckeye --init      # installs DuckDB extensions
 duckeye --update    # updates DuckDB extensions and duckeye
 ```
 
-Requires `duckdb` on `PATH`. `pandoc` is optional, and now needed only for `.rst` and man
-pages — DOCX, ODT, EPUB, LaTeX, Org, RTF, Textile, MediaWiki and `.ipynb` all read
-natively through `panduck`.
+Requires `duckdb` on `PATH`. `pandoc` is not needed: DOCX, ODT, EPUB, LaTeX, Org, RTF,
+Textile, MediaWiki, `.ipynb` and `.rst` all read natively through `panduck`.
 
 `duckeye -V` prints the running version — check it against this skill's `version:` if
 something here does not match what you observe.
