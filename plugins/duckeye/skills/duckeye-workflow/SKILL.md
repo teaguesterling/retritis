@@ -9,7 +9,7 @@ description: >-
   YAML, TOML, XLSX, ZIP, git logs). Also activate when querying code by CSS
   selectors (-Q), or when the user mentions duckeye, dep, der, sitting_duck, or
   duck_block_utils.
-version: 0.26.0
+version: 0.27.0
 ---
 
 # duckeye — Terminal Document & Source AST Reader
@@ -54,7 +54,7 @@ duckeye -Q '.class#Calculator' FILE # extract specific class & methods
 duckeye -Q '.func:async' FILE       # extract async functions
 duckeye -Q '.func[name^=test_]' FILE # extract test functions
 duckeye -T 'src/**/*.py'            # glob outline across multiple source files
-# Known issue (v0.26.0): use one file at a time; a glob mixes the outlines.
+# Known issue (v0.27.0): use one file at a time; a glob mixes the outlines.
 duckeye -d 'data/*.parquet'         # aggregate raw data over multiple files
 ```
 
@@ -124,7 +124,8 @@ duckeye -c 'Name,Model ID' data.csv # keep only these columns (names quoted for 
 `-E` selects a block and reads it as data, so a markdown or HTML table becomes rows with
 its header as column names, and the cells are typed. `-x` does the same for a `-Q`
 selection. With no selection, `-x` reads the document's only table, and fails loud on
-zero or several (`-d` still gives every block). `-w`, `-c`, `-l`, `-z` and `-t`
+zero or several (`-d` still gives every block). A document with no table and one
+`csv`/`tsv`/`json`/`jsonl` fence reads as that fence's rows. Tables need panduck 0.15.0. `-w`, `-c`, `-l`, `-z` and `-t`
 then work on those rows exactly as on a csv. FILE may come before or after the flags.
 
 ```sh
@@ -212,6 +213,9 @@ duckeye -S Results -t md paper.docx > results.md
 
 # Query AST definitions programmatically
 duckeye -Q '.func#process' -t md src/worker.rs
+
+# Find a key in YAML or JSON with #key (a bare word matches nothing): each match prints its own key and value
+duckeye -Q '#strength' config.yaml
 ```
 
 ### Code & Document Intelligence (Natural Language & Cross-Encoder Reranking)
