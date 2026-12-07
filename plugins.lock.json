@@ -13,7 +13,7 @@
     },
     "duckeye": {
       "source": "./plugins/duckeye",
-      "tree_sha256": "6a5a22cef185907518587680c0a4e2a5df9d47165f8cce8ad25bec7e47f059d3",
+      "tree_sha256": "32ce4d5879952ce8fe32e8940e3f8451dfb559c738fd0e239866c7a7ce0b18e1",
       "version": "0.18.0"
     },
     "fledgling": {
