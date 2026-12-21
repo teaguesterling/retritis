@@ -1,12 +1,12 @@
 ---
 name: jetsam-workflow
 description: |-
-  Git and GitHub work goes through jetsam. To commit named files and push, do not load this skill. Run one Bash command, with no plan and no confirm:
+  Git and GitHub work goes through jetsam. To commit named files and push, do not load this skill. Run in Bash:
   jetsam ship -m '<message>' --include <file> --no-pr --execute
-  It commits only that file, pushes, and prints "✓ Staged 1 files", "✓ Committed: <message> (<sha>)", "✓ Pushed to origin/<branch>". A failure prints ✗ and exits 1.
-  Give --include once: a repeat keeps only the last one. Two or more files:
-  jetsam save -m '<message>' --execute <file> <file> && jetsam sync --execute
-  Commit without push: the save command alone. The message may span lines, so trailers go inside it.
+  No plan, no confirm. It commits only that file, pushes, and prints "✓ Staged 1 files", "✓ Committed: <message> (<sha>)", "✓ Pushed to origin/<branch>". A failure prints ✗ and exits 1.
+  Give --include once: a repeat keeps only the last one. It is a glob. For two or more files, or a name with [ * ?:
+  jetsam save -m '<message>' --execute '<file>' '<file>' && jetsam sync --execute
+  Commit without push: the save command alone. The message may span lines, so trailers go inside it. In another repository, start with cd <repo> &&.
   Load this skill for pull requests, merges, releases, tags, branch work, or a ✗ you cannot explain.
 version: 1.2.0
 ---
@@ -20,18 +20,20 @@ No plan, no `confirm()`, no look at the state first.
 | Goal | Command |
 |---|---|
 | Commit one file and push | `jetsam ship -m '<message>' --include <file> --no-pr --execute` |
-| Commit several files and push | `jetsam save -m '<message>' --execute <file> <file> && jetsam sync --execute` |
-| Commit, no push | `jetsam save -m '<message>' --execute <file> <file>` |
+| Commit several files and push | `jetsam save -m '<message>' --execute '<file>' '<file>' && jetsam sync --execute` |
+| Commit, no push | `jetsam save -m '<message>' --execute '<file>' '<file>'` |
 | Push commits that exist | `jetsam sync --execute` |
 
-- `--include` is one glob pattern, relative to the current folder. **A second
-  `--include` replaces the first, with no warning.**
+- `--include` is one glob pattern, relative to the current folder: `'f[1].txt'`
+  commits `f1.txt`. For a name with `[`, `*` or `?`, use `save` with the quoted
+  name; its file arguments are literal. **A second `--include` replaces the
+  first, with no warning.**
 - **Always pass `--no-pr` to `ship`** unless you want a pull request.
 - A multi-line message goes inside the quotes. Put trailers such as
   `Co-Authored-By:` there.
 - A file that you did not name stays out of the commit, staged or not.
-- `sync` stashes other uncommitted changes and restores them. A change that was
-  staged comes back unstaged.
+- `sync` stashes other uncommitted changes and restores them, except on a
+  conflict (below). A change that was staged comes back unstaged.
 - The CLI acts on the current folder. For another repository:
   `cd <repo> && jetsam ...`
 
@@ -41,6 +43,19 @@ No plan, no `confirm()`, no look at the state first.
   file name and the folder.
 - `push: ... [rejected]`: the commit exists and the remote has newer work. Run
   `jetsam fetch && jetsam sync --execute`. Do not commit again.
+- `merge` or `rebase` in `sync`, with a conflict: the repository stays mid-merge
+  (default branch) or mid-rebase (other branches). Your other uncommitted changes
+  stay in the stash, and the output does not say so. Recover as follows.
+
+**Recover from a `sync` conflict:**
+
+1. `git stash list`. Note if `stash@{0}` is `jetsam sync auto-stash`.
+2. Then give up, or resolve:
+   - Give up: `git merge --abort`, or `git rebase --abort`.
+   - Resolve: edit the files, `git add <file>`, then `git commit --no-edit`
+     (merge) or `GIT_EDITOR=true git rebase --continue` (rebase; repeat if it
+     stops again). Then `jetsam sync --execute`.
+3. Only if step 1 showed the auto-stash: `git stash pop`.
 
 Reads: `jetsam status`, `log`, `diff`, `show`, `checks`, `prs`, `runs`,
 `run-view <id>`, `issues`. Each takes `--help`.
@@ -61,9 +76,16 @@ Without the server, run the CLI with `--dry-run`, then with `--execute`.
 | Prune merged branches | `mcp__plugin_jetsam_jetsam__tidy` | `jetsam tidy` |
 | Release | `mcp__plugin_jetsam_jetsam__release` | `jetsam release <tag>` |
 | Tags | `mcp__plugin_jetsam_jetsam__tag` | `jetsam tag create\|delete\|push <name>` |
-| Force push after a rebase | `mcp__plugin_jetsam_jetsam__sync(force_with_lease=True)` | `jetsam sync --force-with-lease` |
 
 `pr create` has no `--dry-run`: it opens the PR at once.
+
+**Force push after a rebase or an amend: use git, not `sync`.** `jetsam sync`,
+with or without `--force-with-lease`, first replays onto the old remote branch,
+which undoes the rebase. Run:
+
+`git push --force-with-lease --force-if-includes`
+
+It refuses (exit 1) if the remote has commits that your branch never held.
 
 PR comments and reviews are MCP tools (`pr_view`, `pr_comments`, `pr_comment`,
 `pr_review`, `issue_close`), all with the prefix `mcp__plugin_jetsam_jetsam__`.
@@ -76,7 +98,17 @@ PR comments and reviews are MCP tools (`pr_view`, `pr_comments`, `pr_comment`,
   passthrough returns `{ok, stdout, stderr, returncode}`: read `returncode`.
   A `git grep` with no match is `returncode: 1` and is not an error.
 
-## MCP tools on a non-cwd repo: use `cwd=`, NOT `git -C`
+## Another repository
+
+**Commit and push: the same CLI forms, after `cd`.**
+
+`cd <repo> && jetsam ship -m '<message>' --include <file> --no-pr --execute`
+
+File names are relative to that folder. The CLI has no `cwd` flag. It assumes
+that `JETSAM_ACTIVE_ROOT` is not set in the shell; if it is set, `unset` it
+first, or jetsam reads that repository instead.
+
+### MCP tools: use `cwd=`, NOT `git -C`
 
 Every workflow verb (`status`, `save`, `sync`, `ship`, `start`, `finish`,
 `tidy`, `release`, `tag`, `log`, `diff`, `switch`, `pr_*`, `issues`,
@@ -93,18 +125,14 @@ while `log()` and `diff()` answered for the server's own directory, and
 neither said so. **Confirm the subject from `repo_root` in the reply before
 acting on it.**
 
-**To add/commit/push in a different repo, pass `cwd=` to the workflow verb —
-do NOT fall through to `mcp__plugin_jetsam_jetsam__git(args=["-C", path, ...])`.** The
-passthrough skips the plan/confirm safety and the structured state the
-workflow verbs return; reaching for `git -C` is the single most common way
-this skill gets bypassed.
+**For a plan, a pull request or a read in another repository, pass `cwd=` to
+the workflow verb. Do NOT fall through to
+`mcp__plugin_jetsam_jetsam__git(args=["-C", path, ...])`:** the passthrough skips
+the plan and the structured state that the workflow verbs return.
 
 ```
-# Cross-repo work — the right way:
-mcp__plugin_jetsam_jetsam__status(cwd="/home/teague/Projects/other")
-mcp__plugin_jetsam_jetsam__save(message="fix", cwd="/home/teague/Projects/other")   # not: git -C other add && commit
-mcp__plugin_jetsam_jetsam__sync(cwd="/home/teague/Projects/other")                  # not: git -C other push
-mcp__plugin_jetsam_jetsam__ship(message="fix", cwd="/home/teague/Projects/other")   # not: git -C other add+commit+push
+mcp__plugin_jetsam_jetsam__status(cwd="/path/to/other")
+mcp__plugin_jetsam_jetsam__diff(cwd="/path/to/other")
 ```
 
 The `mcp__plugin_jetsam_jetsam__git` passthrough (which supports `-C <path>`) is the
