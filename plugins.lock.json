@@ -23,7 +23,7 @@
     },
     "jetsam": {
       "source": "./plugins/jetsam",
-      "tree_sha256": "dbac2538cd7c1f6bbf12707e0b1caedaec9b842b7638a5c7b50f7fb92545fe1c",
+      "tree_sha256": "f5ddcf732fd4add23736c156e92cbd622f7ed40d70e0e80d90f5631d1ba5b96f",
       "version": "1.1.0"
     },
     "kibitzer": {

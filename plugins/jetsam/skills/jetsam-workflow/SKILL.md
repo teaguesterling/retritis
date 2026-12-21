@@ -4,8 +4,8 @@ description: |-
   Git and GitHub work goes through jetsam. To commit named files and push, do not load this skill. Run in Bash:
   jetsam ship -m '<message>' --include <file> --no-pr --execute
   No plan, no confirm. It commits only that file, pushes, and prints "✓ Staged 1 files", "✓ Committed: <message> (<sha>)", "✓ Pushed to origin/<branch>". A failure prints ✗ and exits 1.
-  Give --include once: a repeat keeps only the last one. It is a glob. For two or more files, or a name with [ * ?:
-  jetsam save -m '<message>' --execute '<file>' '<file>' && jetsam sync --execute
+  For several files, repeat --include, one for each file, in the same call. Each must match a changed file, or the command prints ✗ No changed files match include pattern '<name>'; nothing was committed. --include is a glob; for a name with [ * ?:
+  jetsam save -m '<message>' --execute '<file>' && jetsam sync --execute
   Commit without push: the save command alone. The message may span lines, so trailers go inside it. In another repository, start with cd <repo> &&.
   Load this skill for pull requests, merges, releases, tags, branch work, or a ✗ you cannot explain.
 version: 1.2.0
@@ -20,14 +20,17 @@ No plan, no `confirm()`, no look at the state first.
 | Goal | Command |
 |---|---|
 | Commit one file and push | `jetsam ship -m '<message>' --include <file> --no-pr --execute` |
-| Commit several files and push | `jetsam save -m '<message>' --execute '<file>' '<file>' && jetsam sync --execute` |
+| Commit several files and push | `jetsam ship -m '<message>' --include <file> --include <file> --no-pr --execute` |
 | Commit, no push | `jetsam save -m '<message>' --execute '<file>' '<file>'` |
 | Push commits that exist | `jetsam sync --execute` |
 
-- `--include` is one glob pattern, relative to the current folder: `'f[1].txt'`
-  commits `f1.txt`. For a name with `[`, `*` or `?`, use `save` with the quoted
-  name; its file arguments are literal. **A second `--include` replaces the
-  first, with no warning.**
+- `--include` is a glob pattern, relative to the current folder: `'f[1].txt'`
+  commits `f1.txt`. Repeat it for each file; each pattern is added. Each pattern
+  must match a changed file: if one does not, or one is empty, the command
+  prints `✗ No changed files match include pattern '<name>'; nothing was
+  committed` (or `✗ An empty include pattern was given; ...`), exits 1 and
+  commits nothing. For a name with `[`, `*` or `?`, use `save` with the quoted
+  name; its file arguments are literal.
 - **Always pass `--no-pr` to `ship`** unless you want a pull request.
 - A multi-line message goes inside the quotes. Put trailers such as
   `Co-Authored-By:` there.
