@@ -1,30 +1,82 @@
 ---
 name: jetsam-workflow
-description: Use this skill for ALL git and GitHub workflow operations. Triggers on commit/save, push/sync, ship, release/tag, open or merge PR, check CI, manage issues, start/switch/finish a branch, force push, or anything phrased like "ship it", "bump and tag", "merge when green", "release v...", "force push", "create tag", "delete tag". Route through jetsam workflow verbs (save / sync / ship / release / tag / start / switch / finish / tidy / checks) — NOT raw `git`/`gh` via Bash and NOT the low-level `mcp__plugin_jetsam_jetsam__git` passthrough. Workflow verbs return plans you confirm() before they execute, catching mistakes before history is written. Use the `git` passthrough only when no workflow verb fits.
-version: 1.1.0
+description: |-
+  Git and GitHub work goes through jetsam. To commit named files and push, do not load this skill. Run one Bash command, with no plan and no confirm:
+  jetsam ship -m '<message>' --include <file> --no-pr --execute
+  It commits only that file, pushes, and prints "✓ Staged 1 files", "✓ Committed: <message> (<sha>)", "✓ Pushed to origin/<branch>". A failure prints ✗ and exits 1.
+  Give --include once: a repeat keeps only the last one. Two or more files:
+  jetsam save -m '<message>' --execute <file> <file> && jetsam sync --execute
+  Commit without push: the save command alone. The message may span lines, so trailers go inside it.
+  Load this skill for pull requests, merges, releases, tags, branch work, or a ✗ you cannot explain.
+version: 1.2.0
 ---
 
 # Jetsam Git Workflow
 
-JetSam is a git workflow accelerator available as an MCP server. Use JetSam
-tools instead of running git or gh commands through Bash.
+## Commit and push: the CLI, in one Bash call
 
-## How it works
+No plan, no `confirm()`, no look at the state first.
 
-- **Workflow operations** (save, sync, ship, etc.) return execution plans.
-  Review the plan, then call `confirm()` to execute.
-- **Plan lifecycle**: a returned plan can be re-displayed with
-  `mcp__plugin_jetsam_jetsam__show_plan(id=...)`, adjusted with
-  `mcp__plugin_jetsam_jetsam__modify_plan(id=..., ...)` before confirming, or discarded
-  with `mcp__plugin_jetsam_jetsam__cancel(id=...)` to abort it without touching history.
-- **Query operations** (status, log, diff, etc.) return results directly.
-- **Errors** from the workflow verbs return `{error, message, recoverable}`
-  dicts. **The `git` passthrough is the exception:** it returns
-  `{ok, stdout, stderr, returncode}`, so read `returncode`, not `error`. A
-  `git grep` with no match is `ok: false`, `returncode: 1`, empty `stderr` --
-  a normal "no results", not a failure (jetsam#34).
+| Goal | Command |
+|---|---|
+| Commit one file and push | `jetsam ship -m '<message>' --include <file> --no-pr --execute` |
+| Commit several files and push | `jetsam save -m '<message>' --execute <file> <file> && jetsam sync --execute` |
+| Commit, no push | `jetsam save -m '<message>' --execute <file> <file>` |
+| Push commits that exist | `jetsam sync --execute` |
 
-## Targeting a non-cwd repo: use `cwd=`, NOT `git -C`
+- `--include` is one glob pattern, relative to the current folder. **A second
+  `--include` replaces the first, with no warning.**
+- **Always pass `--no-pr` to `ship`** unless you want a pull request.
+- A multi-line message goes inside the quotes. Put trailers such as
+  `Co-Authored-By:` there.
+- A file that you did not name stays out of the commit, staged or not.
+- `sync` stashes other uncommitted changes and restores them. A change that was
+  staged comes back unstaged.
+- The CLI acts on the current folder. For another repository:
+  `cd <repo> && jetsam ...`
+
+**When it fails** (`✗`, exit 1):
+
+- `No changed files match include pattern`: nothing was committed. Check the
+  file name and the folder.
+- `push: ... [rejected]`: the commit exists and the remote has newer work. Run
+  `jetsam fetch && jetsam sync --execute`. Do not commit again.
+
+Reads: `jetsam status`, `log`, `diff`, `show`, `checks`, `prs`, `runs`,
+`run-view <id>`, `issues`. Each takes `--help`.
+
+## Pull requests, releases, tags, branches: plan, then confirm
+
+These steps are hard to undo, so read the plan before it runs. With the jetsam
+MCP server, a workflow tool returns a plan and `confirm(id=...)` runs it.
+Without the server, run the CLI with `--dry-run`, then with `--execute`.
+
+| Goal | MCP tool | CLI |
+|---|---|---|
+| Commit, push, open a PR | `mcp__plugin_jetsam_jetsam__ship` | `jetsam ship -m '<title>' --include <file>` |
+| Open a PR with a body | none | `jetsam pr create -t '<title>' -b '<body>'` |
+| Merge the PR and clean up | `mcp__plugin_jetsam_jetsam__finish` | `jetsam finish` |
+| New branch for an issue or feature | `mcp__plugin_jetsam_jetsam__start` | `jetsam start <target>` (`-w`: worktree) |
+| Change branch | `mcp__plugin_jetsam_jetsam__switch` | `jetsam switch <branch>` |
+| Prune merged branches | `mcp__plugin_jetsam_jetsam__tidy` | `jetsam tidy` |
+| Release | `mcp__plugin_jetsam_jetsam__release` | `jetsam release <tag>` |
+| Tags | `mcp__plugin_jetsam_jetsam__tag` | `jetsam tag create\|delete\|push <name>` |
+| Force push after a rebase | `mcp__plugin_jetsam_jetsam__sync(force_with_lease=True)` | `jetsam sync --force-with-lease` |
+
+`pr create` has no `--dry-run`: it opens the PR at once.
+
+PR comments and reviews are MCP tools (`pr_view`, `pr_comments`, `pr_comment`,
+`pr_review`, `issue_close`), all with the prefix `mcp__plugin_jetsam_jetsam__`.
+
+## MCP plan details
+
+- `show_plan(id=...)` shows a plan again, `modify_plan(id=..., message=...,
+  exclude=...)` changes it, and `cancel(id=...)` drops it.
+- Errors from workflow tools are `{error, message, recoverable}`. The `git`
+  passthrough returns `{ok, stdout, stderr, returncode}`: read `returncode`.
+  A `git grep` with no match is `returncode: 1` and is not an error.
+
+## MCP tools on a non-cwd repo: use `cwd=`, NOT `git -C`
 
 Every workflow verb (`status`, `save`, `sync`, `ship`, `start`, `finish`,
 `tidy`, `release`, `tag`, `log`, `diff`, `switch`, `pr_*`, `issues`,
@@ -59,46 +111,6 @@ The `mcp__plugin_jetsam_jetsam__git` passthrough (which supports `-C <path>`) is
 fallback ONLY for operations no workflow verb covers: LFS hook bypass with
 `--no-verify`, admin-bypass merges, cross-fork pushes, heredoc commit
 bodies. If a verb covers it, use the verb with `cwd=`.
-
-**Pending release (jetsam#35):** the passthrough takes `cwd=` too, so
-`["-C", path, ...]` stops being necessary; and every workspace verb refuses a
-call that names no repo at all, instead of reading the server's own directory
--- `{"error": "no_root"}`, or `"bad_root"` when the path given is not a
-directory. Until that release, keep putting `-C <path>` first in passthrough
-args.
-
-**Stale-jetsam symptom:** if `cwd=` is silently dropped, the verb returns a
-state whose `repo_root` doesn't match the path you passed — upgrade jetsam
-rather than reverting to `git -C`.
-
-## Routing table
-
-Do NOT run git or gh commands through Bash. Use these JetSam MCP tools instead:
-
-| Instead of... | Use JetSam |
-|---|---|
-| `git status` | `mcp__plugin_jetsam_jetsam__status` |
-| `git add && git commit` | `mcp__plugin_jetsam_jetsam__save` |
-| `git push` / fetch+merge+push | `mcp__plugin_jetsam_jetsam__sync` |
-| `git add && commit && push && gh pr create` | `mcp__plugin_jetsam_jetsam__ship` |
-| `git checkout -b` to work on issue/feature | `mcp__plugin_jetsam_jetsam__start` |
-| `git checkout` / `git switch` (existing branch) | `mcp__plugin_jetsam_jetsam__switch` |
-| `git log` | `mcp__plugin_jetsam_jetsam__log` |
-| `git diff` | `mcp__plugin_jetsam_jetsam__diff` |
-| `gh pr merge` + branch cleanup | `mcp__plugin_jetsam_jetsam__finish` |
-| Branch pruning / cleanup | `mcp__plugin_jetsam_jetsam__tidy` |
-| `gh pr view` | `mcp__plugin_jetsam_jetsam__pr_view` |
-| `gh pr list` | `mcp__plugin_jetsam_jetsam__pr_list` |
-| `gh pr checks` / `gh run view` | `mcp__plugin_jetsam_jetsam__checks` |
-| `gh pr comment` | `mcp__plugin_jetsam_jetsam__pr_comment` |
-| `gh pr review` | `mcp__plugin_jetsam_jetsam__pr_review` |
-| `gh api .../comments` (read PR comments) | `mcp__plugin_jetsam_jetsam__pr_comments` |
-| `gh issue list` | `mcp__plugin_jetsam_jetsam__issues` |
-| `gh issue close` | `mcp__plugin_jetsam_jetsam__issue_close` |
-| `gh release create` | `mcp__plugin_jetsam_jetsam__release` |
-| `git tag` / `git tag -l` / `git tag -a` | `mcp__plugin_jetsam_jetsam__tag` |
-| `git push --force-with-lease` | `mcp__plugin_jetsam_jetsam__sync(force_with_lease=True)` / `mcp__plugin_jetsam_jetsam__ship(force_with_lease=True)` |
-| Other git commands | `mcp__plugin_jetsam_jetsam__git` (passthrough) |
 
 ## Session config — `mcp__plugin_jetsam_jetsam__config`
 
@@ -153,43 +165,3 @@ subject from `repo_root` in the reply before acting on it.
 
 Validation is strict + atomic: unknown keys raise, invalid values raise,
 either way the in-memory config is left unchanged.
-
-## Workflow patterns
-
-### Save and ship (most common)
-1. `mcp__plugin_jetsam_jetsam__save(message="fix bug")` → returns plan
-2. `mcp__plugin_jetsam_jetsam__confirm(id=plan_id)` → executes
-3. `mcp__plugin_jetsam_jetsam__ship(message="fix bug")` → stage+commit+push+PR in one plan
-
-### Check status before acting
-1. `mcp__plugin_jetsam_jetsam__status()` → branch, dirty state, ahead/behind, PR info
-2. Decide next action based on state
-
-### Sync before push
-1. `mcp__plugin_jetsam_jetsam__sync()` → fetch+rebase/merge+push plan
-2. `mcp__plugin_jetsam_jetsam__confirm(id=plan_id)`
-
-### Start work on an issue
-1. `mcp__plugin_jetsam_jetsam__start(target="42")` → creates branch from issue number
-2. `mcp__plugin_jetsam_jetsam__confirm(id=plan_id)`
-
-### Tag management
-```
-mcp__plugin_jetsam_jetsam__tag()                                         # list tags
-mcp__plugin_jetsam_jetsam__tag(action="create", name="v1.0.0", message="release 1.0.0")  # plan
-mcp__plugin_jetsam_jetsam__tag(action="create", name="v1.0.0", push=True)                # plan: create + push
-mcp__plugin_jetsam_jetsam__tag(action="delete", name="v1.0.0", push=True)                # plan: delete local + remote
-mcp__plugin_jetsam_jetsam__tag(action="push", name="v1.0.0")                             # plan: push existing tag
-mcp__plugin_jetsam_jetsam__confirm(id=plan_id)                                           # execute
-```
-
-### Force push (after rebase / amend)
-```
-mcp__plugin_jetsam_jetsam__sync(force_with_lease=True)                   # fetch+rebase+force-push (preferred)
-mcp__plugin_jetsam_jetsam__ship(force_with_lease=True, message="fix")    # stage+commit+force-push+PR
-mcp__plugin_jetsam_jetsam__sync(force=True)                              # unconditional force push (dangerous)
-```
-
-Force push on the default branch emits a high-visibility warning in the plan.
-Prefer `force_with_lease=True` over `force=True` — it refuses if the remote
-has commits you haven't fetched.
