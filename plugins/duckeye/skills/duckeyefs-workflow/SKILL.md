@@ -40,15 +40,16 @@ serves every linked folder of your user. Stop it only if you started it and
 
 ## Paths
 
-The views of file `F` in folder `P` are in `P/.@/F/`. `P/.@/.@/` covers `P` and all
-below it. `ls`, `rg` and `find` skip `.@`, so name the path. Start with `outline.tsv`;
+The views of file `F` in folder `P` are in `P/.@/F/`. At the root, `.@/.@/` covers the
+whole tree. For a subfolder `P`, a read-only mount has `.@/P/`; a linked folder has
+`P/.@/.@/`. `ls`, `rg` and `find` skip `.@`, so name the path. Start with `outline.tsv`;
 its `unit` column is the path to read.
 
 | Domain | Paths under `.@/F/` |
 |---|---|
 | Documents | `doc.md`, `doc/sec/KEY`, `doc/code/KEY.sh`, `doc/table/KEY`, `doc/links.tsv` |
 | Code | `ast/fn/NAME` (`Type.name`; add `.py` etc. to drop line numbers), `ast/type/NAME`, `ast/var/NAME`, `ast/imports.tsv` |
-| Logs | `log.tsv`, `log/level/error`, `log/source/NAME` |
+| Logs | under `as/log/fmt/auto/`: `log.tsv`, `log/level/error`, `log/source/NAME` |
 | Data | `data.tsv`, `data/col/NAME`, `data/schema.tsv`, `data/summary.tsv` |
 | Any | `dynamic/TERM/.../hits` (or `units.tsv`), `bin/search WORDS`, `bin/select SELECTOR` |
 | Other file names | `as/MODEL/fmt/FORMAT/...`, such as `as/data/fmt/csv/data.tsv` |
@@ -77,7 +78,7 @@ cat '.@/src/dynamic/name:*serve*/units.tsv'
 A log and a data file:
 
 ```sh
-cat logs/.@/app.log/log/level/error
+cat logs/.@/app.log/as/log/fmt/auto/log/level/error
 cat data/.@/users.csv/data/schema.tsv
 cat data/.@/users.csv/data/col/name
 cat .@/stock.dat/as/data/fmt/csv/data.tsv   # unknown extension
@@ -94,7 +95,10 @@ To keep a format for a file: `duckeyefs set -f data:csv stock.dat` (writes
   or "read_ast does not exist": add `LOAD markdown; LOAD duck_block_utils;
   LOAD sitting_duck; LOAD panduck;` to `~/.duckdbrc`.
 - `as/doc/fmt/markdown/` fails for a file without a markdown name.
-- Linked mode can fail to start when `XDG_RUNTIME_DIR` goes through a symlink.
+- `log.tsv` is empty or `log/level/` is missing: the format was not detected. Use
+  `as/log/fmt/auto/`, or a name from `ls .@/FILE/as/log/fmt/`.
+- `XDG_RUNTIME_DIR` through a symlink: linked mode can report that the mount did not come
+  up, then mount later. Use the real path; `fusermount3 -u` the late mount.
 - "Transport endpoint is not connected": `fusermount3 -u` the stale mount.
 - Every view is read only. A view can be about 1 second stale after an edit.
 - Linked `.@` entries break in a container; use a mount there.
