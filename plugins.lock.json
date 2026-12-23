@@ -13,7 +13,7 @@
     },
     "duckeye": {
       "source": "./plugins/duckeye",
-      "tree_sha256": "e1d57f229c69779e8633befc85de3b1a58ac09ddb65b54e19172352123a245ad",
+      "tree_sha256": "2211559819a4a9925911ec4422cb06afb5b39c36ba572c36437a342fb6d05035",
       "version": "0.19.0"
     },
     "fledgling": {
@@ -23,8 +23,8 @@
     },
     "jetsam": {
       "source": "./plugins/jetsam",
-      "tree_sha256": "db53c66c1e95ae5d75e3b2336119bf8f8eda989bb9c0a60b14bdcf348382c6cd",
-      "version": "1.0.2"
+      "tree_sha256": "f5ddcf732fd4add23736c156e92cbd622f7ed40d70e0e80d90f5631d1ba5b96f",
+      "version": "1.1.0"
     },
     "kibitzer": {
       "source": "./plugins/kibitzer",
