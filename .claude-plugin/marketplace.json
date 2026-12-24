@@ -15,7 +15,7 @@
       "name": "jetsam",
       "source": "./plugins/jetsam",
       "description": "Git workflow accelerator — save, sync, ship without the five-step dance",
-      "version": "1.1.1"
+      "version": "1.1.2"
     },
     {
       "name": "kibitzer",
