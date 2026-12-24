@@ -1,5 +1,7 @@
 # 11. umwelt — Policy as a Cascade
 
+> **Deprecated 2026-12-24.** The umwelt plugin is no longer in the marketplace. This chapter is kept as history. See the [README](https://github.com/teaguesterling/retritis#deprecated).
+
 umwelt lets you author policy the way you author a stylesheet: a **world** of entities plus
 a **cascade** of rules with specificity, compiled into a DuckDB `policy.db` that the
 enforcers (kibitzer, lackpy) read. One authored source; two consumers; no divergence.

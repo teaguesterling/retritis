@@ -1,7 +1,7 @@
 ---
 name: kibitzer-workflow
-description: Kibitzer observes your tool calls and suggests structured alternatives (raw grep→squackit, build/test→blq) — advisory, never blocking in the default mode. Use its MCP tools to drive it — ChangeToolMode to set a write-scope guardrail, GetFeedback to see what it's noticing, GetDocContext for tool/error help — otherwise just let it watch. Triggers on "switch kibitzer mode", "scope my writes to src", "what is kibitzer suggesting", "check kibitzer feedback".
-version: 1.0.1
+description: Kibitzer observes your tool calls and suggests structured alternatives (build/test→blq) — advisory, never blocking in the default mode. Use its MCP tools to drive it — ChangeToolMode to set a write-scope guardrail, GetFeedback to see what it's noticing, GetDocContext for tool/error help — otherwise just let it watch. Triggers on "switch kibitzer mode", "scope my writes to src", "what is kibitzer suggesting", "check kibitzer feedback".
+version: 1.0.2
 ---
 
 ## What kibitzer does
@@ -10,7 +10,6 @@ Kibitzer watches your tool calls (via PreToolUse/PostToolUse hooks) and, when
 you reach for a raw shell command that a structured tool covers, surfaces an
 **advisory** suggestion — never a block, in the default mode:
 
-- `grep -rn "pattern"` → "squackit suggests: `search` / `find_code_ranked`"
 - `cargo build` / `pytest` → "blq suggests: `blq run`/`blq exec` — captures + indexes output"
 
 Nudges are advisory context, not enforcement — ignore them when they don't

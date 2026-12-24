@@ -9,8 +9,6 @@ The retritis suite: palliative treatments for agent-assisted development.
 plugins/
   blq/                            — build log query
   jetsam/                         — git workflow accelerator
-  fledgling/                      — DuckDB code analysis
-  squackit/                       — code intelligence MCP server
   kibitzer/                       — tool call observer
 ```
 
@@ -45,8 +43,6 @@ plugins/<name>/
 |--------|---------|------|-------------|
 | blq | `pip install blq-cli` | teaguesterling/blq-cli | `blq mcp serve` |
 | jetsam | `pip install jetsam-mcp` | teaguesterling/jetsam | `jetsam serve` |
-| fledgling | `pip install fledgling-mcp` | teaguesterling/fledgling | `fledgling-mcp serve` |
-| squackit | `pip install squackit` | teaguesterling/squackit | `squackit mcp serve` |
 | kibitzer | `pip install kibitzer` | teaguesterling/kibitzer | `kibitzer mcp serve` |
 
 ### DuckDB extensions (prerequisites)

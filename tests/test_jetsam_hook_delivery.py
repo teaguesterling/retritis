@@ -1,66 +1,34 @@
-"""jetsam-warn.sh must put its hint in the model's context (PreToolUse
-hookSpecificOutput.additionalContext on stdout), only for write steps, at most
-once per verb group per session, and never block the command.
+"""jetsam-warn.sh hints for two exact forms only (a plain commit with one
+message, a plain push), matched against the whole command. It puts the hint in
+the model's context (PreToolUse hookSpecificOutput.additionalContext on
+stdout), at most once per group per session, and never blocks the command.
+Any other command is silent: a wrong hint is worse than none.
 stderr at exit 0 is never shown to the model (Claude Code hooks reference)."""
 from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
+import time
 
 import pytest
 
 from conftest import REPO
 
 HOOK = REPO / "plugins/jetsam/hooks/jetsam-warn.sh"
-
-WRITES = [
-    ("git commit -m x", "save"),
-    ("git push", "sync"),
-    ("gh pr create --title t --body b", "ship"),
-    ("git tag v1.0.0", "tag"),
-]
-READS = [
-    "git log --oneline",
-    "git show HEAD",
-    "git status",
-    "git diff",
-    "gh run list",
-    "gh api repos/x/y",
-]
+ONE_CALL = "jetsam ship -m '<message>' --include '<file>' --no-pr --execute"
 
 
-def run(cmd, sid, tmp_path, cwd=None):
+def run(cmd, sid, tmp_path, cwd=None, path=None):
     env = dict(os.environ, TMPDIR=str(tmp_path))
+    if path is not None:
+        env["PATH"] = path
     inp = json.dumps({"session_id": sid, "hook_event_name": "PreToolUse",
                       "tool_name": "Bash", "tool_input": {"command": cmd},
                       "cwd": str(cwd or tmp_path)})
     return subprocess.run(["bash", str(HOOK)], input=inp, env=env,
                           capture_output=True, text=True, timeout=15)
-
-
-@pytest.mark.parametrize("cmd,verb", WRITES)
-def test_write_step_hints_the_model(cmd, verb, tmp_path):
-    r = run(cmd, "s1", tmp_path)
-    assert r.returncode == 0
-    out = json.loads(r.stdout)["hookSpecificOutput"]
-    assert out["hookEventName"] == "PreToolUse"
-    assert "permissionDecision" not in out  # never changes the permission flow
-    text = out["additionalContext"]
-    assert verb in text and len(text.split()) <= 25
-
-
-@pytest.mark.parametrize("cmd", READS)
-def test_read_step_is_silent(cmd, tmp_path):
-    r = run(cmd, "s1", tmp_path)
-    assert (r.returncode, r.stdout.strip()) == (0, "")
-
-
-@pytest.mark.parametrize("cmd,verb", WRITES)
-def test_second_call_of_group_is_silent(cmd, verb, tmp_path):
-    assert run(cmd, "s2", tmp_path).stdout.strip()
-    assert run(cmd, "s2", tmp_path).stdout.strip() == ""
-    assert run(cmd, "other", tmp_path).stdout.strip()  # new session hints again
 
 
 def hint(cmd, tmp_path, sid="h", cwd=None):
@@ -69,8 +37,9 @@ def hint(cmd, tmp_path, sid="h", cwd=None):
     if not r.stdout.strip():
         return ""
     out = json.loads(r.stdout)["hookSpecificOutput"]
-    assert "permissionDecision" not in out
-    assert len(out["additionalContext"].encode()) < 200
+    assert out["hookEventName"] == "PreToolUse"
+    assert "permissionDecision" not in out  # never changes the permission flow
+    assert len(out["additionalContext"].encode()) < 250
     return out["additionalContext"]
 
 
@@ -81,104 +50,154 @@ def repo(tmp_path):
     return d
 
 
-# 1: finish merges only the current branch's PR, so no hint names it.
-@pytest.mark.parametrize("cmd", ["gh pr merge 5 --squash", "gh pr merge"])
-def test_pr_merge_is_silent(cmd, tmp_path):
-    assert hint(cmd, tmp_path) == ""
+HINTED = [
+    "git commit -m x", "git commit -m 'fix: a b'", 'git commit -m "fix: a b"',
+    "git commit --message x", "git commit --message=x", "git commit -am x",
+    "git add a b && git commit -m x", "cd /x && git commit -m x",
+    "cd /x && git add a && git commit -m x",
+    "git push", "git push origin HEAD", "cd /x && git push",
+    "git commit -m x && git push", "git add a && git commit -m x && git push",
+    "cd /x && git commit -m x && git push origin HEAD",
+]
 
 
-# 2: save/ship stage more than the agent staged unless files= is passed.
-@pytest.mark.parametrize("cmd", ["git commit -m x", "gh pr create --body b"])
-def test_commit_hints_say_what_gets_staged(cmd, tmp_path):
+@pytest.mark.parametrize("cmd", HINTED)
+def test_the_two_forms_are_hinted_with_the_one_call_form(cmd, tmp_path):
     text = hint(cmd, tmp_path)
-    assert "modified tracked file" in text and "files=" in text
+    # The hint names the one-call form (as in the skill) and what it commits.
+    assert ONE_CALL in text and "only the files you name" in text
 
 
-@pytest.mark.parametrize("cmd", [
+def test_push_of_the_current_branch_is_hinted(tmp_path, repo):
+    assert ONE_CALL in hint("git push -u origin topic", tmp_path, cwd=repo)
+    assert ONE_CALL in hint(f"cd {repo} && git push -u origin topic", tmp_path,
+                            sid="cd", cwd=tmp_path)
+
+
+@pytest.mark.parametrize("cmd", ["git push -u origin other",
+                                 "cd {repo} && git push -u origin other"])
+def test_push_of_another_branch_is_silent(cmd, tmp_path, repo):
+    assert hint(cmd.format(repo=repo), tmp_path, cwd=repo) == ""
+
+
+# Every form in the findings file (efb039d) that is not one of the two forms.
+SILENT = [
+    # reads and other commit forms
+    "git commit --help", "git commit -h", "git commit --short",
+    "git commit --porcelain", "git commit --long",
     "git commit --amend --no-edit", "git commit -m x --amend",
-    "git commit --fixup HEAD", "git commit --no-verify -m x",
-    "git commit --dry-run",
-])
-def test_commit_forms_save_lacks_are_silent(cmd, tmp_path):
-    assert hint(cmd, tmp_path) == ""
+    "git commit --amen -m x", 'git commit "--amend" -m x',
+    "git commit --fixup HEAD", "git commit --squash HEAD",
+    "git commit --no-verify -m x", "git commit -n -m x", "git commit -an -m x",
+    "git commit -nm x", "git commit --dry-run", "git commit -p",
+    "git commit --patch", "git commit --allow-empty -m x",
+    "git commit -s -m x", "git commit -S -m x", "git commit -m x -s",
+    "git commit --author=a -m x", "git commit --date=now -m x",
+    "git commit --trailer a=b -m x", "git commit -C HEAD",
+    "git commit --reuse-message=HEAD", "git commit -o f -m x",
+    "git commit -i f -m x", "git commit --interactive", "git commit -m x f",
+    "git commit", "git commit -m x -m y", "git commit -m",
+    "git -C /x commit -m x", "git -c a=b commit -m x",
+    "git commit-tree abc -m x", "git commit-graph write",
+    # push forms
+    "git push origin", "git push origin topic", "git push fork topic",
+    "git push origin other", "git push -f", "git push --force",
+    "git push --force-with-lease", "git push --delete origin b",
+    "git push origin :b", "git push origin +topic", "git push --tags",
+    "git push origin v1.0.0", "git push origin topic:main",
+    "git push -o x", "git push --no-verify", "git push -n", "git push --dry-run",
+    "git push --set-upstream origin HEAD", "git push -u origin HEAD",
+    # tag, gh, merge and other verbs
+    "git tag v1.0.0", "git tag", "git tag -d v1 v2", "git tag -l 'v*'",
+    "gh pr create --title t --body b", "gh pr create --base dev",
+    "gh pr create --draft", "gh pr create --help", "gh pr merge 5 --squash",
+    "gh pr merge", "git log --oneline", "git status", "git diff", "gh run list",
+    "git mv a c", "git merge x", "git rebase x",
+    # shell structure around a form
+    "git commit -m x; git push", "git commit -m x || git push",
+    "git status && git commit -m x", "git status\ngit commit -m x",
+    "git add a; git commit -m x", "false || git commit -m x",
+    "git commit -m x | cat", "git commit -m x 2>&1", "git push 2>&1 | tail -3",
+    "git commit -m x &", "(git commit -m x)", "{ git commit -m x; }",
+    "if true; then git commit -m x; fi", "for i in 1; do git push; done",
+    "! git commit -m x", "env git commit -m x", "sudo git commit -m x",
+    "time git commit -m x", "command git commit -m x",
+    "/usr/bin/git commit -m x", "GIT_EDITOR=true git commit -m x",
+    'x="$(git commit -m x)"', "git add a && \\\n  git commit -m x",
+    # text that only mentions git
+    "echo 'run && git commit -m x'", 'rg "a; git push" docs',
+    "cat > n.md <<EOF\ngit commit -m x\nEOF",
+    "cat <<\\EOF\ngit commit -m x\nEOF",
+    "cat <<'END-OF'\ngit commit -m x\nEND-OF",
+    "# git commit -m x",
+    # heredoc, substitution or backticks in the message
+    "git commit -m \"$(cat <<'EOF'\nfix: it's done\n\nbody\nEOF\n)\"",
+    'git commit -m "$(date)"', "git commit -m `date`", "git commit -m 'a\nb'",
+    'git commit -m "a$b"', "git commit -m <(date)",
+    "cd $(pwd) && git commit -m x",
+]
 
 
-# 3: sync pushes the current branch, no flags of the caller's choosing.
-@pytest.mark.parametrize("cmd", [
-    "git push", "git push origin", "git push origin topic",
-    "git push -u origin topic", "git push --set-upstream origin HEAD",
-    "git push 2>&1 | tail -3",
-])
-def test_plain_push_is_hinted(cmd, tmp_path, repo):
-    assert "sync" in hint(cmd, tmp_path, cwd=repo)
-
-
-@pytest.mark.parametrize("cmd", [
-    "git push --delete origin b", "git push origin :b",
-    "git push origin v1.0.0", "git push origin refs/tags/v1",
-    "git push --tags", "git push --follow-tags",
-    "git push --force", "git push -f origin topic",
-    "git push --force-with-lease", "git push origin +topic",
-    "git push origin topic:main", "git push origin other",
-    "git push fork topic", "git push --dry-run",
-    'git push origin "v1.0.0"',
-])
-def test_push_forms_sync_lacks_are_silent(cmd, tmp_path, repo):
+@pytest.mark.parametrize("cmd", SILENT)
+def test_every_other_form_is_silent(cmd, tmp_path, repo):
     assert hint(cmd, tmp_path, cwd=repo) == ""
 
 
-# 4: a read is never hinted and never uses up its group's one hint.
-@pytest.mark.parametrize("read,write", [
-    ("git tag", "git tag v1"),
-    ("git tag -l 'v*'", "git tag v1"),
-    ("git tag --list", "git tag v1"),
-    ("git tag --contains HEAD", "git tag v1"),
-    ("git tag -n", "git tag v1"),
-    ("git tag --points-at HEAD", "git tag v1"),
-    ("git tag | tail -1", "git tag v1"),
-    ("git tag 2>/dev/null", "git tag v1"),
-    ("git commit-tree abc -m x", "git commit -m x"),
-    ("git commit-graph write", "git commit -m x"),
-])
-def test_read_is_silent_and_keeps_the_hint(read, write, tmp_path):
-    assert hint(read, tmp_path) == ""
-    assert hint(write, tmp_path)
+def test_silent_form_does_not_use_up_the_hint(tmp_path):
+    assert hint("git commit --amend --no-edit", tmp_path) == ""
+    assert hint("git commit -m x", tmp_path)
 
 
-# 5: the forms agents really type.
-@pytest.mark.parametrize("cmd", [
-    "git add a b && git commit -m x",
-    "cd /x && git commit -m x",
-    "git -C /x commit -m x",
-    "git   commit   -m x",
-    "git status\ngit commit -m x",
-    "git add a; git commit -m x",
-    "false || git commit -m x",
-    "GIT_EDITOR=true git commit -m x",
-    "git add a && \\\n  git commit -m x",
-    "git commit -m \"$(cat <<'EOF'\nfix: it's done\n\nbody\nEOF\n)\"",
-])
-def test_common_agent_forms_are_hinted(cmd, tmp_path):
-    assert "save" in hint(cmd, tmp_path)
+def test_second_call_of_group_is_silent(tmp_path):
+    assert hint("git commit -m x", tmp_path, sid="s2")
+    assert hint("git commit -m y && git push", tmp_path, sid="s2") == ""
+    assert hint("git push", tmp_path, sid="s2")  # push alone is its own group
+    assert hint("git push", tmp_path, sid="s2") == ""
+    assert hint("git commit -m x", tmp_path, sid="other")  # new session
 
 
-@pytest.mark.parametrize("cmd", [
-    "echo 'run && git commit -m x'",
-    'rg "a; git push" docs',
-    "cat > n.md <<EOF\ngit commit -m x\nEOF",
-    "# git commit -m x",
-])
-def test_text_that_only_mentions_git_is_silent(cmd, tmp_path):
-    assert hint(cmd, tmp_path) == ""
+def test_silent_when_jetsam_is_not_on_path(tmp_path):
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    for tool in ("jq", "git", "grep", "bash"):
+        (bin_ / tool).symlink_to(shutil.which(tool))
+    r = run("git commit -m x", "np", tmp_path, path=str(bin_))
+    assert (r.returncode, r.stdout) == (0, "")
+
+
+def test_command_over_32kb_is_skipped_fast(tmp_path):
+    t = time.time()
+    r = run("git commit -m " + "x" * 40000, "big", tmp_path)
+    assert (r.returncode, r.stdout) == (0, "")
+    assert time.time() - t < 2
+    assert hint("git commit -m " + "x" * 3000, tmp_path, sid="big")  # long, under the cap
+
+
+def test_slow_shapes_stay_under_the_timeout(tmp_path):
+    for cmd in ["git status; " * 6700 + "git push", "cat <<EOF\n" * 3000,
+                '"\\' * 20000 + "git push"]:
+        t = time.time()
+        r = run(cmd, "slow", tmp_path)
+        assert r.returncode == 0 and r.stdout.strip() == ""
+        assert time.time() - t < 2
+
+
+@pytest.mark.parametrize("raw", [
+    b"", b"not json", b"{}", b'{"tool_input":{}}',
+    b'{"tool_input":{"command":5}}', b"\xff\xfe",
+    b'{"tool_input":{"command":"git commit -m \\u0000"}}'])
+def test_bad_input_is_silent_exit_0(raw, tmp_path):
+    r = subprocess.run(["bash", str(HOOK)], input=raw, capture_output=True,
+                       env=dict(os.environ, TMPDIR=str(tmp_path)), timeout=15)
+    assert (r.returncode, r.stdout) == (0, b"")
 
 
 def test_command_is_never_run_or_echoed(tmp_path):
-    cmd = f"cd $(touch {tmp_path}/pwned) && git -C `touch {tmp_path}/pwned2` commit -m SECRETWORD"
-    text = hint(cmd, tmp_path)
-    assert "SECRETWORD" not in text
+    assert hint(f"cd $(touch {tmp_path}/pwned) && git commit -m x", tmp_path) == ""
+    text = hint("git commit -m SECRETWORD", tmp_path, sid="e")
+    assert text and "SECRETWORD" not in text
+    for cmd in (f"git commit -m `touch {tmp_path}/pwned2`",
+                f"git commit -m '$(touch {tmp_path}/pwned3)'",
+                f'git commit -m "$(touch {tmp_path}/pwned4)"'):
+        hint(cmd, tmp_path, sid=cmd)
     assert not list(tmp_path.glob("pwned*"))
-
-
-def test_one_hint_per_call_and_later_group_still_hinted(tmp_path, repo):
-    assert "save" in hint("git commit -m x && git push", tmp_path, cwd=repo)
-    assert "sync" in hint("git commit -m x && git push", tmp_path, cwd=repo)

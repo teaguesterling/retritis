@@ -27,7 +27,6 @@ Each tool treats one symptom.
 |---|---|---|
 | Pasting build output into the chat | [blq](https://blq-cli.readthedocs.io) | Runs builds and tests, keeps the output, and lets the agent query the errors later. |
 | `git add . && git commit` by reflex | [jetsam](https://jetsam-mcp.readthedocs.io) | Save, sync and ship as single steps. Each step shows a plan that you confirm first. |
-| Explaining the codebase again | [fledgling](https://teaguesterling.github.io/fledgling/) and [squackit](https://squackit.readthedocs.io) | Code as queryable data: definitions, callers, structure and history, from an AST index. |
 | Context lost between sessions | [agent-riggs](https://agent-riggs.readthedocs.io) | Memory across sessions: briefings, recurring patterns and trust scores. |
 | A bash script to avoid a bash script | [kibitzer](https://kibitzer.readthedocs.io) | Watches the agent's tool calls and suggests the structured tool instead of the shell. |
 | Repeating small multi-step chores | [lackpy](https://lackpy.readthedocs.io) | Turns a plain request into a small, checked program and runs it on a local model. |
@@ -47,17 +46,6 @@ files. They do not need a server between them.
 Each tool in this suite addresses a specific symptom. None of them came from a plan. They came from the moment where you think "I've done this enough times." Friction produces signal. Signal crystallizes into a tool. The tool reduces friction. New friction appears at a higher level. Repeat.
 
 This is the ratchet. It only turns one direction.
-
-## What it saves
-
-Measured 2026-05-25, against `grep` for the same questions:
-
-| Question type | Tool | Context cost compared to grep |
-|---|---|---|
-| Find a definition or name (AST query) | squackit `find` / `find_names` | 96–99% fewer tokens, under one second |
-| Search by text (BM25 index) | squackit search | 73–82% fewer tokens, about 10–20 ms after a one-time 2 s index build |
-
-These numbers are from May 2026. The tools have changed since then.
 
 ```{toctree}
 :hidden:

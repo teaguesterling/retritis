@@ -1,5 +1,7 @@
 # 9. lackpy — Intent to Program with Local Models
 
+> **Update 2026-12-24.** The lackpy MCP server is no longer in the marketplace. The lackpy CLI and its delegation skill stay. Read the MCP parts of this chapter as history. See the [README](https://github.com/teaguesterling/retritis#deprecated).
+
 lackpy turns a natural-language *intent* into a small, restricted, runnable program. It is
 "Python that lacks most of Python": a deliberately narrow language a model can target
 safely, generated (often by a **local** model on GPU) and executed under tight controls.

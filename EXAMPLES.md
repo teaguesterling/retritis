@@ -2,6 +2,8 @@
 
 *Case studies from the field. Each demonstrates how retritis components compose to treat a specific symptom.*
 
+> **Note:** some tools named in the prose below are deprecated (fledgling, squackit, umwelt, test-failure-investigator, and the lackpy MCP server). See the [Deprecated](README.md#deprecated) table.
+
 ---
 
 ## Case 1: The bug that explains itself
@@ -334,7 +336,6 @@ Start with the minimum effective dose:
 **Acute symptoms (start here):**
 - `blq` — if you're copy-pasting build output
 - `jetsam` — if git ceremony is eating your time
-- `squackit` — if Claude keeps grepping instead of understanding
 
 **Chronic symptoms (add when ready):**
 - `kibitzer` — if you want the tools to coach toward better patterns
@@ -342,7 +343,6 @@ Start with the minimum effective dose:
 - `pluckit` — if you want fluent code mutation chains
 
 **Experimental treatment (when you're ready for the theory):**
-- `umwelt` — if you want unified policy with the PolicyEngine API. Declare entities in a world file, write rules in CSS syntax, query resolved policy through `engine.resolve()`. Generic context qualifiers let you gate rules on mode, principal, or any cross-taxon entity.
 - `lackpy` — if you want a local model that knows your APIs
 
 The tools are independent. Install one, install all, install them in any order. The composition emerges from the shared substrate, not from a required install sequence.

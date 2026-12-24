@@ -55,26 +55,18 @@ jobs:
 
       - name: Clone + install plugin sources (editable)
         # Editable installs mean the lint sees the same code paths a dev does.
-        # Install order matters: pluckit + fledgling are deps of squackit, so
-        # they need to land FIRST as editable; otherwise pip pulls older
-        # versions from PyPI to satisfy squackit's pin and the editable
-        # installs become metadata-only stubs that don't expose newer APIs
-        # like fledgling's public Connection.con accessor.
         env:
           ORG: teaguesterling
         run: |
           set -euo pipefail
           mkdir -p sources
           # First wave: leaves (no inter-plugin deps).
-          # Second wave: consumers of fledgling/pluckit.
           ORDER=(
               "pluckit:pluckit"
-              "fledgling:fledgling"
               "jetsam:jetsam"
               "blq:blq-cli"
               "kibitzer:kibitzer"
               "lackpy:lackpy"
-              "squackit:squackit"
           )
           for entry in "${ORDER[@]}"; do
               local_name="${entry%%:*}"
@@ -99,10 +91,7 @@ jobs:
               fi
               # Try a normal install first so runtime deps land. Fall back to
               # --no-deps when pip can't satisfy a version pin against an
-              # earlier-installed editable (e.g. squackit pins
-              # fledgling-mcp>=0.10 while the main branch on GH is still
-              # 0.9). The editable plugin code IS at the pinned version
-              # source-wise, even when its setup metadata says otherwise.
+              # earlier-installed editable.
               if ! pip install -e "$dest" 2>&1 | tee /tmp/pip-$local_name.log | tail -20; then
                   echo "::warning::$local_name regular install failed; retrying --no-deps"
                   pip install -e "$dest" --no-deps \
@@ -112,29 +101,16 @@ jobs:
           done
           # Sanity: show what entry-point scripts ended up in PATH.
           echo "::group::installed plugin entry points"
-          for cmd in jetsam blq fledgling-mcp squackit lackpyctl lackpy kibitzer; do
+          for cmd in jetsam blq lackpyctl lackpy kibitzer; do
               which "$cmd" 2>/dev/null && "$cmd" --version 2>/dev/null | head -1 || echo "  $cmd: NOT FOUND in PATH"
           done
           echo "::endgroup::"
-
-      # fledgling-mcp `serve` execs the duckdb CLI, so without it the server
-      # cannot start and fledgling's skill goes unchecked. Same pin, and the
-      # same reasons, as the step in fresh-install.yml: v1.5.6 is inside
-      # fledgling's duckdb>=1.5.2,<1.6 range and shares the Python module's
-      # ~/.duckdb/extensions/v1.5.6 store.
-      - name: Install DuckDB CLI (fledgling-mcp execs it to serve)
-        run: |
-          curl -fsSL "https://github.com/duckdb/duckdb/releases/download/v1.5.6/duckdb_cli-linux-amd64.zip" \
-            -o /tmp/duckdb-cli.zip
-          unzip -o /tmp/duckdb-cli.zip -d /tmp/duckdb-cli
-          sudo install /tmp/duckdb-cli/duckdb /usr/local/bin/
-          duckdb --version
 
       - name: Run skill drift lint
         # Exits non-zero on hallucinations, wrong prefixes, and UNVERIFIED
         # plugins: ones that ship an MCP server the lint could not start.
         # Until 2026-11-10 a server that did not start was only a note, and
-        # fledgling went unchecked here behind a ✅. To exempt a plugin on
+        # a plugin went unchecked here behind a ✅. To exempt a plugin on
         # purpose, list it in SKIP_MCP_SPAWN. Undocumented tools stay warnings.
         run: |
           python scripts/skill_drift_lint.py

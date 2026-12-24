@@ -9,61 +9,37 @@
       "name": "blq",
       "source": "./plugins/blq",
       "description": "Build Log Query — stop copy-pasting terminal output into chat",
-      "version": "1.0.2"
+      "version": "1.0.3"
     },
     {
       "name": "jetsam",
       "source": "./plugins/jetsam",
       "description": "Git workflow accelerator — save, sync, ship without the five-step dance",
-      "version": "1.0.3"
-    },
-    {
-      "name": "fledgling",
-      "source": "./plugins/fledgling",
-      "description": "DuckDB code analysis — definitions, callers, structure, similarity",
-      "version": "1.0.2"
-    },
-    {
-      "name": "squackit",
-      "source": "./plugins/squackit",
-      "description": "Code intelligence MCP server — smart defaults, session caching, compound workflows",
-      "version": "1.0.3"
+      "version": "1.1.2"
     },
     {
       "name": "kibitzer",
       "source": "./plugins/kibitzer",
       "description": "Tool call observer — suggests structured alternatives when you reach for grep",
-      "version": "1.0.1"
+      "version": "1.0.2"
     },
     {
       "name": "agent-riggs",
       "source": "./plugins/agent-riggs",
       "description": "Cross-session memory, trust scoring, failure analysis",
-      "version": "1.0.0"
+      "version": "1.0.1"
     },
     {
       "name": "lackpy",
       "source": "./plugins/lackpy",
       "description": "Intent→sandboxed-program micro-inferencer (local model) + measured delegation guidance",
-      "version": "1.1.1"
-    },
-    {
-      "name": "umwelt",
-      "source": "./plugins/umwelt",
-      "description": "Declarative agent-permission policy (CSS-like .umw)",
-      "version": "1.0.0"
-    },
-    {
-      "name": "test-failure-investigator",
-      "source": "./plugins/test-failure-investigator",
-      "description": "Orchestration skill — jetsam→blq→squackit→lackpy→subagent loop for root-causing test failures",
-      "version": "1.0.0"
+      "version": "1.2.0"
     },
     {
       "name": "duckeye",
       "source": "./plugins/duckeye",
       "description": "Terminal document, source AST, and data table reader with CSS selectors (-Q) and section extraction (-S)",
-      "version": "0.18.0"
+      "version": "0.19.0"
     }
   ]
 }

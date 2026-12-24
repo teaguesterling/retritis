@@ -42,7 +42,7 @@ from typing import Iterable
 TRANSCRIPT_ROOT_DEFAULT = Path.home() / ".claude/projects"
 
 # Plugins we care about (the retritis MCP families). Adjust if more land.
-KNOWN_PLUGINS = ["jetsam", "blq", "fledgling", "squackit", "lackpy", "kibitzer", "agent_riggs"]
+KNOWN_PLUGINS = ["jetsam", "blq", "lackpy", "kibitzer", "agent_riggs"]
 
 # Non-retritis MCP servers that show up in scratch/demo sessions (e.g. the
 # `cosmic-mcp-hello` FastMCP example invoked from /tmp). They are not plugins;

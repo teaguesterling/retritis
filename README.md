@@ -2,6 +2,9 @@
 
 *Retritis* (n.): inflammation caused by repeated retries. A chronic condition of agent-assisted development. No known cure — only palliative treatments.
 
+
+> **Note:** some tools named in the prose below are deprecated (fledgling, squackit, umwelt, test-failure-investigator, and the lackpy MCP server). See the [Deprecated](#deprecated) table.
+
 ---
 
 ## Diagnosis
@@ -74,8 +77,6 @@ Before you can fix, refactor, or understand anything, you need reliable facts ab
 | [sitting_duck](https://github.com/teaguesterling/sitting_duck) | CSS selectors over tree-sitter ASTs in DuckDB. 27 languages. The query engine underneath everything else. | `INSTALL sitting_duck FROM community;` |
 | [duck_tails](https://github.com/teaguesterling/duck_tails) | Git history as queryable DuckDB tables. Per-file, per-commit, per-function. | `INSTALL duck_tails FROM community;` |
 | [duck_hunt](https://github.com/teaguesterling/duck_hunt) | Log parsing for 110+ development tools and CI/CD systems. Structured extraction from build output. | `INSTALL duck_hunt FROM community;` |
-| [fledgling](https://github.com/teaguesterling/fledgling) | SQL macros for definitions, callers, cross-file resolution, structural similarity. | `pip install fledgling-mcp` |
-| [squackit](https://github.com/teaguesterling/squackit) | MCP server + CLI wrapping fledgling with smart defaults, session caching, compound workflows, and token-aware output. The surface most users interact with. | `pip install squackit` |
 | [pluckit](https://github.com/teaguesterling/pluckit) | jQuery for source code. Fluent chains: select → filter → mutate → test → save. | `pip install ast-pluckit` |
 
 **How they compose:** sitting_duck parses code into ASTs. duck_tails adds git history. duck_hunt parses build logs (and is a dependency of blq). fledgling adds cross-file query macros on top of the DuckDB extensions. squackit wraps fledgling for agents and humans. pluckit adds a fluent mutation layer. All share the DuckDB substrate — a single query can join AST structure with git history with build output.
@@ -101,7 +102,6 @@ Git workflows, code generation, policy enforcement.
 |------|-------------|---------|
 | [jetsam](https://github.com/teaguesterling/jetsam) | Git workflow accelerator. Save, sync, ship. Preview plans before execution. | `pip install jetsam-mcp` |
 | [lackpy](https://github.com/teaguesterling/lackpy) | Micro-inferencer that translates natural language intent into sandboxed tool-composition programs. Local model, AST-validated, traced execution — a 30B-class Coder/Instruct model is the practical default; 1.5B-class models do not survive delegation. Ships tool profiles and a `lackpy-delegation` skill for the calling side. Has a PolicyLayer — ordered chain of policy sources (kit baseline → kibitzer coaching → umwelt restrictions) that resolves allowed tools, constraints, and prompt hints before generation. | `pip install lackpy` |
-| [umwelt](https://github.com/teaguesterling/umwelt) | CSS-syntax policy engine with vocabulary-agnostic core and built-in SQLite compiler. Selectors + cascade resolve policy per-entity. Each consumer (kibitzer, lackpy, sandbox builders) queries resolved policy through the PolicyEngine API — never touches the parser or compiler directly. Generic context qualifiers let any cross-taxon entity (mode, principal, world) gate a rule. | `pip install "umwelt @ git+https://github.com/teaguesterling/umwelt"` (PyPI `umwelt` is an unrelated project) |
 
 **How they compose:** jetsam handles the git ceremony. lackpy generates sandboxed programs from intent — but before generation, its PolicyLayer resolves what's allowed: the kit provides the baseline tool set (S1), kibitzer adds coaching hints and correction signals (S3), and umwelt provides world-model restrictions (S5). The chain is ordered by priority; each source narrows what the previous allowed. umwelt declares what's allowed and compiles it to SQLite — the PolicyEngine is the consumer-facing API. Each consumer queries its own slice: kibitzer asks "is tool X allowed? what are this mode's writable paths?", lackpy asks "which tools can this program use?", a sandbox builder asks "what mounts are writable?" Same compiled database, different consumers reading different views. One policy, many enforcement points.
 
@@ -321,6 +321,20 @@ friction → observation → crystallization → tool → less friction → repe
 
 ---
 
+## Deprecated
+
+These tools are no longer offered in the marketplace. Their repositories stay.
+
+| Tool | Date | Reason | Repository |
+|------|------|--------|------------|
+| fledgling | 2026-12-24 | Its server often failed to start, and agents did not call it. | [teaguesterling/fledgling](https://github.com/teaguesterling/fledgling) |
+| squackit | 2026-12-24 | Low use. | [teaguesterling/squackit](https://github.com/teaguesterling/squackit) (see its issue list) |
+| umwelt | 2026-12-24 | No measured use of its skill. | [teaguesterling/umwelt](https://github.com/teaguesterling/umwelt) |
+| test-failure-investigator | 2026-12-24 | No measured use of its skill. | In this repository's git history, under `plugins/test-failure-investigator` |
+| lackpy MCP server | 2026-12-24 | Agents did not call it, and it often failed to start. The lackpy CLI and its delegation skill stay. | [teaguesterling/lackpy](https://github.com/teaguesterling/lackpy) |
+
+---
+
 ## Setup
 
 ### Quick start (global)
@@ -336,17 +350,16 @@ python3 -m venv ~/.local/share/retritis
 ~/.local/share/retritis/bin/pip install "retritis[all] @ git+https://github.com/teaguesterling/retritis"
 export PATH="$HOME/.local/share/retritis/bin:$HOME/.local/bin:$PATH"   # also add to your shell profile
 
-# 2. Install the DuckDB CLI (fledgling-mcp runs it). Linux x86-64; see duckdb.org for others
+# 2. Install the DuckDB CLI (the extension installs below use it). Linux x86-64; see duckdb.org for others
 curl -fsSL -o duckdb_cli.zip \
   https://github.com/duckdb/duckdb/releases/download/v1.5.6/duckdb_cli-linux-amd64.zip
 unzip -o duckdb_cli.zip
 install -D -m 755 duckdb ~/.local/bin/duckdb
 
 # 3. Install DuckDB extensions, for the CLI and for the Python duckdb module
-for ext in duckdb_mcp read_lines sitting_duck markdown duck_tails duck_hunt; do
+for ext in sitting_duck markdown duck_tails duck_hunt; do
   duckdb -c "INSTALL $ext FROM community"
 done
-duckdb -c "INSTALL fts"
 ~/.local/share/retritis/bin/python -c "
 import duckdb
 con = duckdb.connect()
@@ -359,22 +372,16 @@ Then, inside Claude Code started from a shell with that `PATH`, one line at a ti
 
 ```text
 /plugin marketplace add teaguesterling/retritis
-/plugin install fledgling@retritis
-/plugin install squackit@retritis
 /plugin install blq@retritis
 /plugin install jetsam@retritis
 /plugin install kibitzer@retritis
 /plugin install lackpy@retritis
 /plugin install agent-riggs@retritis
-/plugin install umwelt@retritis
 /plugin install duckeye@retritis
-/plugin install test-failure-investigator@retritis
 ```
 
-`retritis[all]` provides the tools for the first seven plugins. umwelt needs
-`~/.local/share/retritis/bin/pip install "umwelt @ git+https://github.com/teaguesterling/umwelt"`, and duckeye
-needs its own installer (`curl -fsSL https://raw.githubusercontent.com/teaguesterling/duckeye/main/install.sh | bash`).
-test-failure-investigator is a skill only.
+`retritis[all]` provides the tools for the first five plugins (blq, jetsam, kibitzer, lackpy, agent-riggs).
+duckeye needs its own installer (`curl -fsSL https://raw.githubusercontent.com/teaguesterling/duckeye/main/install.sh | bash`).
 
 To verify a **local checkout** of this repo against its lock before trusting the
 plugins (every plugin's pinned version + content hash must match
@@ -399,8 +406,6 @@ blq commands register test "pytest"
 blq commands register build "make"
 ```
 
-The fledgling server needs no per-project setup.
-
 ### What the plugins provide
 
 Each plugin bundles three things:
@@ -421,7 +426,7 @@ Each plugin bundles three things:
 duckdb -c "SELECT extension_name, installed FROM duckdb_extensions() WHERE extension_name IN ('sitting_duck', 'duck_tails', 'duck_hunt');"
 
 # Check that Python packages are available
-command -v blq jetsam fledgling-mcp squackit kibitzer duckdb
+command -v blq jetsam kibitzer duckdb
 ```
 
 ### Suite health
@@ -451,7 +456,7 @@ Retritis is **advisory glue under a real sandbox** (umwelt policy + an isolation
 
 - **Cross-session briefings are untrusted data.** The agent-riggs SessionStart hook surfaces a *prior session's* briefing, which can carry text derived from earlier tool outputs or repo files. It is piped through `plugins/agent-riggs/hooks/briefing_guard.py`, which normalizes it, redacts instruction-shaped lines, and fences it as explicitly untrusted DATA before injection. This is a mitigation for the embedded-directive class of poisoning, not a proof — adversarial content that reads as plausible telemetry can survive. Treat the `.riggs/` store with the same trust as the checkout itself.
 - **Plugins are pinned and verified, fail closed.** `plugins.lock.json` records a pinned version + sha256 tree hash per plugin; `scripts/verify_plugins.py` rejects any unpinned entry, version drift, or content mismatch. CI verifies on every PR, and a local checkout can run it before trusting the plugins (see Quick start). Limits: the lock lives in this repo, so it defends against tampered *checkouts* and unreviewed plugin changes — not against a fully compromised upstream; that requires commit signing / out-of-band lock comparison.
-- **MCP server commands resolve from `$PATH`.** Each plugin's `.mcp.json` invokes bare command names (`blq`, `jetsam`, `fledgling`, …). Whatever binary is first on your PATH *is* the MCP server — inherent to the Claude Code plugin model. Keep attacker-writable directories off your PATH; `scripts/retritis_doctor.py` shows which binaries actually resolved.
+- **MCP server commands resolve from `$PATH`.** Each plugin's `.mcp.json` invokes bare command names (`blq`, `jetsam`, …). Whatever binary is first on your PATH *is* the MCP server — inherent to the Claude Code plugin model. Keep attacker-writable directories off your PATH; `scripts/retritis_doctor.py` shows which binaries actually resolved.
 - **Hooks fail open by default — visibly.** The kibitzer PreToolUse guard warns and proceeds when kibitzer isn't importable (a warning is printed; nothing is silently dropped). Set `RETRITIS_FAIL_CLOSED=1` to block tool calls instead when the guard can't run. The doctor reports component health but is diagnostic, not a gate.
 - **The suite discourages raw `Bash`, yet blq ships a general `exec` tool.** That is a deliberate ergonomic escape hatch, and it has the same power as `Bash` — umwelt/kibitzer policy and the sandbox are what constrain it, not the tool's framing.
 
