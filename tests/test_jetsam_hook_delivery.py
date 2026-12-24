@@ -20,6 +20,16 @@ HOOK = REPO / "plugins/jetsam/hooks/jetsam-warn.sh"
 ONE_CALL = "jetsam ship -m '<message>' --include '<file>' --no-pr --execute"
 
 
+@pytest.fixture(autouse=True)
+def fake_jetsam(tmp_path, monkeypatch):
+    """The hook is silent without jetsam on PATH (CI has none): put a stub there."""
+    stub = tmp_path / "stubbin" / "jetsam"
+    stub.parent.mkdir()
+    stub.write_text("#!/bin/sh\nexit 0\n")
+    stub.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{stub.parent}{os.pathsep}{os.environ['PATH']}")
+
+
 def run(cmd, sid, tmp_path, cwd=None, path=None):
     env = dict(os.environ, TMPDIR=str(tmp_path))
     if path is not None:
@@ -163,6 +173,7 @@ def test_silent_when_jetsam_is_not_on_path(tmp_path):
         (bin_ / tool).symlink_to(shutil.which(tool))
     r = run("git commit -m x", "np", tmp_path, path=str(bin_))
     assert (r.returncode, r.stdout) == (0, "")
+    assert hint("git commit -m x", tmp_path, sid="np")  # same call, stub present
 
 
 def test_command_over_32kb_is_skipped_fast(tmp_path):
