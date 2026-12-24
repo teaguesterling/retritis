@@ -28,7 +28,7 @@
     },
     "lackpy": {
       "source": "./plugins/lackpy",
-      "tree_sha256": "b8ef8a80f4cd77d4a4aa9877c0a0ba6d86a3dd399deafebc0f0bd55a9e7e6229",
+      "tree_sha256": "8d211c2a6f8f602b0d14dc00ed48321354c58fc4c6409c2c059328c04749fbba",
       "version": "1.2.0"
     }
   },

@@ -88,19 +88,18 @@ new_text=…)`, which removes the need to quote the old text, the model invents 
 ## Invocation
 
 ```bash
-lackpy --workspace "$REPO" -c "$INTENT" --profile NAME
+lackpy --workspace "$REPO" -c "$INTENT"
 ```
 
-`NAME` is a `[profiles.NAME]` table in the workspace config. Create one with
-`lackpyctl --workspace "$REPO" profile create NAME --tools read_file edit_file run`.
-Check the forms against your installed version with `lackpy --help` and
-`lackpyctl profile --help`: measured on lackpy 0.13.0, `--tools` is not an option of
-`lackpy` (exit 2, "unrecognized arguments"), and `--profile fix` with a
-`.lackpy/kits/fix.profile` file refuses with "tool kits were removed".
+Omit `--profile`, or give the name of a `[profiles.NAME]` table (`model`, `mode`,
+`rules`) in `$REPO/.lackpy/config.toml`. Kit files and `--tools` are gone, so do not
+use `--profile none`, `lackpyctl profile create` or a `.lackpy/kits/*.kit` file: each
+is refused with "tool kits were removed". Measured on lackpy 0.16.1, with the rules
+tier and no model call: `-c` with no `--profile`, `--profile NAME` for a config table,
+`--workspace`, `--generate`, `--mode 1-shot`, `--timeout 30` and `lackpyctl init` all
+work. Check the forms against your own version with `lackpy --help`.
 
-The tool sets in this plugin's `profiles/` (`fix`, `diagnose`, `ship`, `report`,
-`explore`) list which tools each kind of task needs. Use them as a guide to what
-to put in `profile create --tools`; they are kit files, which 0.13.0 does not load.
+The plugin's `profiles/` folder holds kit files that this version refuses.
 
 The config is **per target repo, not per user**: it lives in `$REPO/.lackpy/`. A
 `$REPO` without its own `config.toml` gets `order = ["templates", "rules"]`, which

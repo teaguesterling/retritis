@@ -2,6 +2,8 @@
 
 *Case studies from the field. Each demonstrates how retritis components compose to treat a specific symptom.*
 
+> **Note:** some tools named in the prose below are deprecated (fledgling, squackit, umwelt, test-failure-investigator, and the lackpy MCP server). See the [Deprecated](README.md#deprecated) table.
+
 ---
 
 ## Case 1: The bug that explains itself

@@ -2,6 +2,9 @@
 
 *Retritis* (n.): inflammation caused by repeated retries. A chronic condition of agent-assisted development. No known cure — only palliative treatments.
 
+
+> **Note:** some tools named in the prose below are deprecated (fledgling, squackit, umwelt, test-failure-investigator, and the lackpy MCP server). See the [Deprecated](#deprecated) table.
+
 ---
 
 ## Diagnosis
@@ -453,7 +456,7 @@ Retritis is **advisory glue under a real sandbox** (umwelt policy + an isolation
 
 - **Cross-session briefings are untrusted data.** The agent-riggs SessionStart hook surfaces a *prior session's* briefing, which can carry text derived from earlier tool outputs or repo files. It is piped through `plugins/agent-riggs/hooks/briefing_guard.py`, which normalizes it, redacts instruction-shaped lines, and fences it as explicitly untrusted DATA before injection. This is a mitigation for the embedded-directive class of poisoning, not a proof — adversarial content that reads as plausible telemetry can survive. Treat the `.riggs/` store with the same trust as the checkout itself.
 - **Plugins are pinned and verified, fail closed.** `plugins.lock.json` records a pinned version + sha256 tree hash per plugin; `scripts/verify_plugins.py` rejects any unpinned entry, version drift, or content mismatch. CI verifies on every PR, and a local checkout can run it before trusting the plugins (see Quick start). Limits: the lock lives in this repo, so it defends against tampered *checkouts* and unreviewed plugin changes — not against a fully compromised upstream; that requires commit signing / out-of-band lock comparison.
-- **MCP server commands resolve from `$PATH`.** Each plugin's `.mcp.json` invokes bare command names (`blq`, `jetsam`, `fledgling`, …). Whatever binary is first on your PATH *is* the MCP server — inherent to the Claude Code plugin model. Keep attacker-writable directories off your PATH; `scripts/retritis_doctor.py` shows which binaries actually resolved.
+- **MCP server commands resolve from `$PATH`.** Each plugin's `.mcp.json` invokes bare command names (`blq`, `jetsam`, …). Whatever binary is first on your PATH *is* the MCP server — inherent to the Claude Code plugin model. Keep attacker-writable directories off your PATH; `scripts/retritis_doctor.py` shows which binaries actually resolved.
 - **Hooks fail open by default — visibly.** The kibitzer PreToolUse guard warns and proceeds when kibitzer isn't importable (a warning is printed; nothing is silently dropped). Set `RETRITIS_FAIL_CLOSED=1` to block tool calls instead when the guard can't run. The doctor reports component health but is diagnostic, not a gate.
 - **The suite discourages raw `Bash`, yet blq ships a general `exec` tool.** That is a deliberate ergonomic escape hatch, and it has the same power as `Bash` — umwelt/kibitzer policy and the sandbox are what constrain it, not the tool's framing.
 
