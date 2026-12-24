@@ -48,6 +48,6 @@ SID=$(printf '%s' "$INPUT" | jq -r '.session_id // "nosession" | tostring' 2>/de
 STATE="${TMPDIR:-/tmp}/jetsam-warn-${SID//[^A-Za-z0-9_-]/_}"
 grep -qx "$GROUP" "$STATE" 2>/dev/null && exit 0
 echo "$GROUP" >> "$STATE" 2>/dev/null
-MSG_TEXT="For the next commit and push, one call: jetsam ship -m '<message>' --include '<file>' --no-pr --execute. It commits only the files you name. Commit only: jetsam save -m '<message>' --execute '<file>'."
+MSG_TEXT="For the next commit and push, one call: jetsam ship -m '<message>' --include '<file>' --no-pr --execute (commits only named files). A name with [ * ? is a glob: use jetsam save -m '<message>' --execute '<file>', then git push."
 jq -nc --arg m "$MSG_TEXT" '{hookSpecificOutput:{hookEventName:"PreToolUse",additionalContext:$m}}'
 exit 0

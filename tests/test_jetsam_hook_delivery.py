@@ -75,7 +75,11 @@ HINTED = [
 def test_the_two_forms_are_hinted_with_the_one_call_form(cmd, tmp_path):
     text = hint(cmd, tmp_path)
     # The hint names the one-call form (as in the skill) and what it commits.
-    assert ONE_CALL in text and "only the files you name" in text
+    assert ONE_CALL in text and "commits only named files" in text
+    # --include is a glob: a name with [ * ? goes to the save form (literal names).
+    assert ("A name with [ * ? is a glob: use jetsam save -m '<message>' "
+            "--execute '<file>', then git push.") in text
+    assert "sync" not in text  # sync can rebase; the hint never sends to it
 
 
 def test_push_of_the_current_branch_is_hinted(tmp_path, repo):
@@ -145,6 +149,11 @@ SILENT = [
     'git commit -m "$(date)"', "git commit -m `date`", "git commit -m 'a\nb'",
     'git commit -m "a$b"', "git commit -m <(date)",
     "cd $(pwd) && git commit -m x",
+    # unspaced operators and other gaps found in review
+    "git commit -a x", "git commit -m x;ls", "git commit -m x&y",
+    "git commit -m x|y", "git commit -m x>f", "git commit -m x#c",
+    "git commit -m x$y", "cd a && cd b && git commit -m x",
+    "git add && git commit -m x",
 ]
 
 
@@ -169,7 +178,7 @@ def test_second_call_of_group_is_silent(tmp_path):
 def test_silent_when_jetsam_is_not_on_path(tmp_path):
     bin_ = tmp_path / "bin"
     bin_.mkdir()
-    for tool in ("jq", "git", "grep", "bash"):
+    for tool in ("jq", "git", "grep", "bash", "cat"):
         (bin_ / tool).symlink_to(shutil.which(tool))
     r = run("git commit -m x", "np", tmp_path, path=str(bin_))
     assert (r.returncode, r.stdout) == (0, "")
