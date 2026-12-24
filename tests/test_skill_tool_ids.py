@@ -71,8 +71,8 @@ def test_placeholders_are_not_references(lint):
 
 def test_every_repo_skill_uses_a_registered_prefix(lint):
     """Permanent guard over every SKILL.md under plugins/, including skills
-    of plugins that ship no MCP server and name other plugins' tools
-    (test-failure-investigator), which the live lint skips."""
+    of plugins that ship no MCP server (lackpy) and name other plugins' tools,
+    which the live lint skips."""
     valid = lint.registered_prefixes(REPO / "plugins")
     bad = {}
     for skill in sorted((REPO / "plugins").glob("*/skills/*/SKILL.md")):

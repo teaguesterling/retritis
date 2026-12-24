@@ -45,8 +45,14 @@ def test_error_names_the_leaf_exception(lint, monkeypatch):
     assert "ConnectionError: Connection closed" in body
 
 
-def test_plugin_without_a_server_stays_a_note(lint):
-    """test-failure-investigator ships no .mcp.json: nothing to start, so
-    nothing failed. Only "has a server, could not start it" is an error."""
-    finding = asyncio.run(lint.lint_plugin("test-failure-investigator"))
+def test_plugin_without_a_server_stays_a_note(lint, monkeypatch, tmp_path):
+    """A plugin that has a skill but ships no .mcp.json has nothing to start,
+    so nothing failed. Only "has a server, could not start it" is an error.
+    No plugin in the marketplace is in this state now, so build one."""
+    skill = tmp_path / "demo" / "skills" / "demo-workflow"
+    skill.mkdir(parents=True)
+    (skill / "SKILL.md").write_text("---\nname: demo-workflow\n---\nUse `demo`.\n")
+    monkeypatch.setattr(lint, "PLUGINS_ROOT", tmp_path)
+    finding = asyncio.run(lint.lint_plugin("demo"))
+    assert "no .mcp.json found; cannot introspect" in finding.notes
     assert not finding.has_errors

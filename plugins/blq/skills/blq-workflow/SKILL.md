@@ -1,7 +1,7 @@
 ---
 name: blq-workflow
 description: All build, test, and CI operations — capture output, query later. Triggers on "run the tests", "build it", "rebuild", "what errored", "check lint", "run typecheck", "what was the test output", "diff against the previous run", "what's failing in CI". Route through blq MCP tools instead of `pytest`/`make`/`cargo`/`npm` through Bash, because blq captures + indexes output for query without re-running, extracts structured errors (no manual grep), and tracks run history. NO shell pipes — run first, then filter with `output(grep=..., tail=...)`. Use `commands()` to list registered build/test/lint/typecheck targets before running.
-version: 1.0.2
+version: 1.0.3
 ---
 
 # blq — Build Log Query
@@ -85,7 +85,7 @@ mcp__plugin_blq_blq_mcp__config(reset=true)                          # revert to
 to the cwd-walk. Lets you target a different workspace's logs in a
 multi-repo session.
 
-Common keys (shared with jetsam/squackit):
+Common keys (shared with jetsam):
 - `active_root` — fallback for locating `.bird/` workspace
 - `log_level` — debug | info | warn | error
 

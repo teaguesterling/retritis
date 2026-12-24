@@ -8,8 +8,6 @@ tool's own page for the current release.
 
 | Tool | What it does for you | Install | Docs |
 |---|---|---|---|
-| fledgling | SQL macros over DuckDB: find definitions, callers and code structure, and read git history, docs and past chat sessions. | `pip install fledgling-mcp` | [docs](https://teaguesterling.github.io/fledgling/) |
-| squackit | The MCP server and CLI that most users talk to. It wraps fledgling and pluckit with ranked search and session caching. | `pip install squackit` | [docs](https://squackit.readthedocs.io) |
 | pluckit | "jQuery for source code": select, view and change code with CSS selectors over the syntax tree. | `pip install ast-pluckit` | [docs](https://pluckit.readthedocs.io) |
 | duckeye | A terminal reader for documents, code and data files, with section and selector queries. | `curl -fsSL https://raw.githubusercontent.com/teaguesterling/duckeye/main/install.sh \| bash` | [docs](https://duckeye.readthedocs.io) |
 
@@ -27,11 +25,13 @@ tool's own page for the current release.
 |---|---|---|---|
 | lackpy | Turns a plain-language request into a small, checked program and runs it with a local model. | `pip install "lackpy[mcp]"` | [docs](https://lackpy.readthedocs.io) |
 | agent-riggs | Memory across sessions: start-of-session briefings, recurring patterns, trust scores. | `pip install agent-riggs` | [docs](https://agent-riggs.readthedocs.io) |
-| umwelt | Agent permission policy written like CSS, compiled to SQLite. Other tools ask it what is allowed. | `pip install "umwelt @ git+https://github.com/teaguesterling/umwelt"` | [docs](https://umwelt.readthedocs.io) |
 | nsjail-python | A Python wrapper for Google's nsjail sandbox. | `pip install "nsjail-python[binary]"` | [docs](https://nsjail-python.readthedocs.io) |
 
-`pip install umwelt` installs a different project with the same name. Use the
-GitHub URL above.
+## Deprecated
+
+fledgling, squackit, umwelt, test-failure-investigator and the lackpy MCP server
+are no longer offered. The [README](https://github.com/teaguesterling/retritis#deprecated)
+lists each with its date and reason.
 
 ## DuckDB extensions
 

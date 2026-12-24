@@ -161,7 +161,7 @@ single cross-repo operations the per-call `cwd=` is still cleaner; for
 multi-step work in a non-default repo, `config(set={"active_root": X})` is
 the better path.
 
-Common keys (shared with squackit/blq when they get config):
+Common keys (shared with blq when it gets config):
 - `active_root` — fallback when verb's `cwd=` is omitted
 - `log_level` — debug | info | warn | error
 

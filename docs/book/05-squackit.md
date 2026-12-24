@@ -1,5 +1,7 @@
 # 5. squackit — The Code-Intelligence Server
 
+> **Deprecated 2026-12-24.** The squackit plugin is no longer in the marketplace, for low use. This chapter is kept as history. See the [README](https://github.com/teaguesterling/retritis#deprecated).
+
 squackit is the server you, the agent, actually call. It composes fledgling (SQL/DuckDB)
 and pluckit (CSS-over-AST) into a broad, high-level MCP tool surface for understanding a
 codebase — search, navigation, reading, structural diffing, and session/chat recall. If

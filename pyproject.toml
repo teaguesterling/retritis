@@ -17,8 +17,6 @@ keywords = ["mcp", "claude-code", "code-intelligence", "agent-tools", "retritis"
 # combination installs-and-boots together; the calendar version marks that
 # verified snapshot (it is NOT an API version).
 dependencies = [
-    "squackit>=0.7.1,<0.8",
-    "fledgling-mcp>=0.12,<0.13",
     "ast-pluckit>=0.14,<0.15",
     "jetsam-mcp>=2.0.0,<3",
     "blq-cli[mcp]>=2.0.0,<3",   # [mcp] pulls fastmcp — required for `blq mcp serve`
