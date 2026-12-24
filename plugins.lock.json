@@ -3,53 +3,33 @@
   "plugins": {
     "agent-riggs": {
       "source": "./plugins/agent-riggs",
-      "tree_sha256": "c6d04d31e41a53448d627245ce9a9c06e75bade5e40f8043ddd823c91e87f5bf",
-      "version": "1.0.0"
+      "tree_sha256": "7661291cbe375826cd9cde02e7ef14582c41ebe801c7c02c95a901b543411725",
+      "version": "1.0.1"
     },
     "blq": {
       "source": "./plugins/blq",
-      "tree_sha256": "37f2b935ff23f8362df5c3667a96a09dfc4d676675c873f67ecc98ccf30da560",
-      "version": "1.0.2"
+      "tree_sha256": "18e5187d7591da0d13669ce0dd71dcc1e3155e85a8fb5f666941b2bca0aaa68a",
+      "version": "1.0.3"
     },
     "duckeye": {
       "source": "./plugins/duckeye",
       "tree_sha256": "5f2933aa496dc5152d5e3c9493d87fae70234ce9a37d7501da7a39e04d5bf267",
       "version": "0.19.0"
     },
-    "fledgling": {
-      "source": "./plugins/fledgling",
-      "tree_sha256": "c634331798ab0eb5aed19d58396324e596be5438e3e499f9dcfd4922693ba528",
-      "version": "1.0.2"
-    },
     "jetsam": {
       "source": "./plugins/jetsam",
-      "tree_sha256": "f5ddcf732fd4add23736c156e92cbd622f7ed40d70e0e80d90f5631d1ba5b96f",
-      "version": "1.1.0"
+      "tree_sha256": "eb7eb41733722aad2816a8c21d3e16065d55bbb85b3bbb0eaccf8842a0726a47",
+      "version": "1.1.1"
     },
     "kibitzer": {
       "source": "./plugins/kibitzer",
-      "tree_sha256": "d0ea3bd80a55328c6b8fc61f8a6cf95dbedba78ca787506143aa245993656214",
-      "version": "1.0.1"
+      "tree_sha256": "3ef79f7670aed49a26de9530b82268b7e6194e07cc6301e68f9374921b4c6cb9",
+      "version": "1.0.2"
     },
     "lackpy": {
       "source": "./plugins/lackpy",
-      "tree_sha256": "6ae564571f3ea526621fba56506bf590161e42f155992ca44f06350a99d16a4f",
-      "version": "1.1.1"
-    },
-    "squackit": {
-      "source": "./plugins/squackit",
-      "tree_sha256": "9b525217ca3474966f73cf0ce011505c47c3b29d3e4e4eeb8cf22c00497b3f0b",
-      "version": "1.0.3"
-    },
-    "test-failure-investigator": {
-      "source": "./plugins/test-failure-investigator",
-      "tree_sha256": "3ca32cb0c05173e361f08c7b2e3baeae3088daf6e7681037522c350e886bc8d8",
-      "version": "1.0.0"
-    },
-    "umwelt": {
-      "source": "./plugins/umwelt",
-      "tree_sha256": "3061c3d327c016e9f0c383a56a4dace0e58c0cd46b8fa3c414ea87e742eb0662",
-      "version": "1.0.0"
+      "tree_sha256": "b8ef8a80f4cd77d4a4aa9877c0a0ba6d86a3dd399deafebc0f0bd55a9e7e6229",
+      "version": "1.2.0"
     }
   },
   "version": 1

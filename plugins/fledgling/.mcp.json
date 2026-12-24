@@ -1,7 +1,0 @@
-{
-  "fledgling": {
-    "command": "fledgling-mcp",
-    "args": ["serve"],
-    "type": "stdio"
-  }
-}

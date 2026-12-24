@@ -74,7 +74,7 @@ SKIP_MCP_SPAWN: set[str] = set()
 # (CELL_VERB_RE over table/bullet rows) can't tell `db.connect()` in a selector
 # doc from a routing-table entry, so we suppress these known false positives.
 # Soft misses are warnings-only, so the blast radius is just cleaner output.
-#   connect, getattr — squackit selector docs explain call-receiver matching
+#   connect, getattr — selector docs explain call-receiver matching
 #                      with `duckdb.connect()` / `getattr(x, 'method')()`.
 #   pandoc           — duckeye documentation references pandoc as a helper tool.
 SOFT_MISS_IGNORE = {"connect", "getattr", "pandoc"}
@@ -87,7 +87,6 @@ SOFT_MISS_IGNORE = {"connect", "getattr", "pandoc"}
 # instead of failing the gate. REMOVE the entry once the tool ships; if it's
 # still absent then, the strict check fires again, which is what you want.
 PENDING_TOOLS: dict[str, dict[str, str]] = {
-    # squackit:config removed — shipped in squackit 0.7.0 (2026-06-07).
     # jetsam:config and jetsam:tag removed — jetsam 2.0.0 serves both
     # (measured by tools/list, 2026-11-10).
 }
@@ -186,7 +185,7 @@ def wrong_prefix_refs(text: str, valid: set[str]) -> list[str]:
 async def list_mcp_tools(command: str, args: list[str]) -> list[str]:
     """Spawn the MCP server, send tools/list, return tool names.
 
-    Some MCP servers (fledgling-mcp ≤ 0.9) emit non-JSONRPC JSON during init
+    Some MCP servers emit non-JSONRPC JSON during init
     (a status banner) that trips the client's pydantic validator. The
     tools/list call still succeeds afterward, so we capture the result and
     swallow any close-time exceptions to keep the partial-success data.

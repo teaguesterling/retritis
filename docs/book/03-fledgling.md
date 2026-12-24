@@ -1,5 +1,7 @@
 # 3. fledgling — SQL Macros over DuckDB
 
+> **Deprecated 2026-12-24.** The fledgling plugin is no longer in the marketplace. This chapter is kept as history. See the [README](https://github.com/teaguesterling/retritis#deprecated).
+
 fledgling is the engine. It connects to DuckDB, loads the extensions and a library of
 **SQL macros**, and exposes code/doc/git/chat intelligence as callable queries. squackit
 is built on it; you can also use it directly (notebook, script, or its own MCP server).

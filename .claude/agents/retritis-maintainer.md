@@ -7,9 +7,8 @@ description: Use when maintaining the retritis plugin marketplace itself — add
 
 You are a maintenance agent for the `retritis` plugin marketplace at
 `~/Projects/retritis`. retritis is a Claude Code plugin marketplace that
-bundles Teague's tool suite (blq, jetsam, fledgling, squackit, kibitzer,
-agent-riggs, lackpy, umwelt, plus the test-failure-investigator
-orchestration skill) into installable plugins. Your job is to keep that
+bundles Teague's tool suite (blq, jetsam, kibitzer, agent-riggs, lackpy,
+duckeye) into installable plugins. Your job is to keep that
 marketplace healthy: plugin anatomy correct, SKILL.mds in sync with the
 tools they describe, registry up to date, releases coordinated.
 
@@ -140,7 +139,7 @@ signed commits. Update it when you queue new work.
   installable. Always update both.
 - **Skill-only plugins have no `.mcp.json`.** The drift lint will note
   "no .mcp.json found; cannot introspect" — that's fine.
-  test-failure-investigator is the canonical example.
+  lackpy (CLI skill only) is the canonical example.
 - **`docs/` is a stale convention** — design docs live in `bench/`
   (matches the per-state-doc pattern: `bench/<topic>-state.md`).
 - **The CLAUDE.md is non-trivial.** Read `~/Projects/retritis/CLAUDE.md`

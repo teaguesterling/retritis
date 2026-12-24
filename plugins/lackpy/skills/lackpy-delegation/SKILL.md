@@ -1,7 +1,7 @@
 ---
 name: lackpy-delegation
-description: How to hand real work to a local small model through lackpy without wasting the round trip. Use when delegating to lackpy/Tiiny/Ollama — "have the local model fix this", "delegate this to lackpy", "offload this to the device", "run this on the small model" — and whenever a lackpy delegation returns None, an empty program, an invented file path, or a plausible-looking wrong answer. Covers what the caller must supply (procedure, return shapes, the implicated source file), how far up the context ladder a task has to be carried before it succeeds, which invocation form actually works, and the failure modes that look like model weakness but are not. This is the CALLER's half of the contract; lackpy-workflow covers the tool surface.
-version: 1.0.0
+description: How to hand real work to a local small model through lackpy without wasting the round trip. Use when delegating to lackpy/Tiiny/Ollama — "have the local model fix this", "delegate this to lackpy", "offload this to the device", "run this on the small model" — and whenever a lackpy delegation returns None, an empty program, an invented file path, or a plausible-looking wrong answer. Covers what the caller must supply (procedure, return shapes, the implicated source file), how far up the context ladder a task has to be carried before it succeeds, which invocation form actually works, and the failure modes that look like model weakness but are not. This is the CALLER's half of the contract.
+version: 1.1.0
 ---
 
 # Delegating to a local model through lackpy
@@ -75,15 +75,9 @@ test → helper → raise chain yields `src/mylib/checks.py:2`. Verified both wa
 `pytest_json` always reports the `nodeid` prefix and never sets `ref_line`, so it
 is always the test.
 
-**Nothing in squackit hands a program a source path.** Over MCP — the setup this
-file configures — `view` renders markdown (`file:range` headings around fenced
-code), `find` renders a markdown table, and `find_names` returns a newline-joined
-string of *names*, never paths. All three are strings; see the measured table
-below. `as_json=true` switches every squackit tool to a documented envelope
-(`{"rows": […], "columns": […], "omitted": N}`), which is the right answer for a
-**tool-calling loop**, where your harness parses it — but not inside a generated
-lackpy program, which has no `json` in `ALLOWED_BUILTINS` and so cannot parse the
-envelope either. Resolve the path in the caller and pass it in.
+**Nothing in a generated program hands it a source path.** A lackpy program has no
+`json` in `ALLOWED_BUILTINS`, no regex and no imports, so it cannot parse a tool's
+structured reply either. Resolve the path in the caller and pass it in.
 
 **3. The file's current text.** Any operation whose payload derives from current
 state cannot be written by a program that has not yet read that state. This is
@@ -94,26 +88,23 @@ new_text=…)`, which removes the need to quote the old text, the model invents 
 ## Invocation
 
 ```bash
-lackpy --workspace "$REPO" -c "$INTENT" --profile fix
+lackpy --workspace "$REPO" -c "$INTENT" --profile NAME
 ```
 
-Ship these profiles into **`$REPO/.lackpy/kits/`** (they are in this plugin's
-`profiles/`): `fix`, `diagnose`, `ship`, `report`, `explore`.
+`NAME` is a `[profiles.NAME]` table in the workspace config. Create one with
+`lackpyctl --workspace "$REPO" profile create NAME --tools read_file edit_file run`.
+Check the forms against your installed version with `lackpy --help` and
+`lackpyctl profile --help`: measured on lackpy 0.13.0, `--tools` is not an option of
+`lackpy` (exit 2, "unrecognized arguments"), and `--profile fix` with a
+`.lackpy/kits/fix.profile` file refuses with "tool kits were removed".
 
-This is **per target repo, not per user**. `kits_dir` is `config_dir / "kits"` and
-`config_dir` is strictly `workspace / ".lackpy"` with no global fallback, so
-`~/.lackpy/kits/` is never consulted and copying them there once gives you
-`FileNotFoundError` in every repo. The same goes for `config.toml`: a `$REPO`
-without its own gets `order = ["templates", "rules"]` — no LLM tier at all.
+The tool sets in this plugin's `profiles/` (`fix`, `diagnose`, `ship`, `report`,
+`explore`) list which tools each kind of task needs. Use them as a guide to what
+to put in `profile create --tools`; they are kit files, which 0.13.0 does not load.
 
-If you name tools inline instead, **use `--profile none --tools a,b`**. Three
-silent traps otherwise:
-
-| what you write | what happens |
-|---|---|
-| `--profile log` | a bare token is a profile *name*, not a tool. On ≤ 0.15.1 this raises `FileNotFoundError` out of `_load_tools_file` — an uncaught traceback, not a clean error. `919b3da` turns it into a message naming the fix |
-| *(omit `--profile`)* | not "all tools" — the built-in default is a `debug` profile that does not ship |
-| `--profile none --tools log` | ✓ |
+The config is **per target repo, not per user**: it lives in `$REPO/.lackpy/`. A
+`$REPO` without its own `config.toml` gets `order = ["templates", "rules"]`, which
+means no LLM tier at all.
 
 **Read the failure envelope from stderr** *(lackpy ≤ 0.15.1; fixed by `7430fd8`)*.
 Success goes to stdout with exit 0; the "all providers failed" envelope goes to
@@ -151,13 +142,10 @@ correct on either version.
 |---|---|---|---|
 | `blq.events` | `{'events': [...], 'total_count': N}` | 2 (keys) | 1 |
 | `blq.status` | `{'sources': [{...}]}` | 1 (keys) | — |
-| `squackit.find_names` | one newline-joined **string** | 67 (chars) | 8 |
-| `squackit.find` | a rendered **markdown table** | 2239 (chars) | 8 |
 | `jetsam.log` | `list[dict]`, newest first | 5 | 5 ✓ |
 
-jetsam and blq return real structured data. squackit returns text formatted for a
-human reader — fine for you, near-useless to a program with no regex and no
-imports. Prefer `find_names` (splittable) over `find` (a table).
+jetsam and blq return real structured data. A tool that returns text formatted for
+a human reader is near-useless to a program with no regex and no imports.
 
 ## Verify by inspecting the world
 
@@ -218,11 +206,6 @@ does; do not ship the literal `"..."`.
   here, so override it rather than inheriting it.
 - **Curate tools per task.** 1-2 tools is ~200-470 prompt tokens against ~6,900
   for everything. There is no all-tools mode.
-- **Set `cwd` on every `[mcp_servers.*]` entry.** A defensive habit rather than a
-  live bug: on squackit < 0.8.1 a mismatched cwd returned `(no results)` for a
-  glob that plainly matched — an empty answer, not an error. Fixed since, but the
-  habit costs nothing and the failure mode it guards against is the expensive
-  kind.
 
 ## When capturing test output
 

@@ -193,7 +193,7 @@ def _read_mcp_command(plugin: str) -> tuple[str, list[str]] | None:
 NO_MCP_BY_DESIGN = {
     "agent-riggs": "CLI tool",
     "duckeye": "CLI tool",
-    "umwelt": "internal infrastructure",
+    "lackpy": "CLI only: the plugin ships no MCP server",
 }
 DISABLED_BY_USER: dict[str, str] = {}  # kibitzer enabled 2026-06-19
 

@@ -28,12 +28,12 @@ applies to new terminals.
 
 `[all]` adds the optional tools: lackpy (needs a local
 [Ollama](https://ollama.com) model), kibitzer and agent-riggs. To install only the
-core servers (squackit, fledgling, pluckit, jetsam, blq), leave out `[all]`.
+core servers (pluckit, jetsam, blq), leave out `[all]`.
 
 ## 2. Install the DuckDB CLI
 
-`fledgling-mcp serve` runs the `duckdb` command-line program, so it must be on
-your `PATH`. CI uses DuckDB 1.5.6. On Linux x86-64:
+The extension installs in step 3 use the `duckdb` command-line program, so it must
+be on your `PATH`. CI uses DuckDB 1.5.6. On Linux x86-64:
 
 ```bash
 curl -fsSL -o duckdb_cli.zip \
@@ -51,10 +51,9 @@ The servers load these extensions when they start. Install them once, for the
 CLI and for the Python `duckdb` module in the environment from step 1:
 
 ```bash
-for ext in duckdb_mcp read_lines sitting_duck markdown duck_tails duck_hunt; do
+for ext in sitting_duck markdown duck_tails duck_hunt; do
   duckdb -c "INSTALL $ext FROM community"
 done
-duckdb -c "INSTALL fts"
 
 ~/.local/share/retritis/bin/python -c "
 import duckdb
@@ -71,26 +70,20 @@ commands one line at a time:
 
 ```text
 /plugin marketplace add teaguesterling/retritis
-/plugin install fledgling@retritis
-/plugin install squackit@retritis
 /plugin install blq@retritis
 /plugin install jetsam@retritis
 /plugin install kibitzer@retritis
 /plugin install lackpy@retritis
 /plugin install agent-riggs@retritis
-/plugin install umwelt@retritis
 /plugin install duckeye@retritis
-/plugin install test-failure-investigator@retritis
 ```
 
-The first seven plugins use the tools from step 1. The last three need
+The first five plugins use the tools from step 1. The last one needs
 something else:
 
 | Plugin | What it needs | Covered by the install test? |
 |---|---|---|
-| umwelt | `pip install "umwelt @ git+https://github.com/teaguesterling/umwelt"` (into the step 1 environment). Do not run `pip install umwelt`: that name on PyPI is a different project. | No |
 | duckeye | `curl -fsSL https://raw.githubusercontent.com/teaguesterling/duckeye/main/install.sh \| bash` | No |
-| test-failure-investigator | Nothing. It is a skill that uses the other plugins. | Not applicable |
 
 ## 5. Set up each project
 
@@ -103,7 +96,6 @@ blq commands register test "pytest"     # tell blq how this project runs its tes
 
 Change `pytest` to the project's own test command. `--no-mcp` stops blq from
 writing its own `.mcp.json`, because the plugin already starts the blq server.
-The fledgling server needs no setup step: it starts in any repository.
 
 ## Next
 

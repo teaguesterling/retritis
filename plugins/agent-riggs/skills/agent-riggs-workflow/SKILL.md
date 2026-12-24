@@ -7,7 +7,7 @@ description: Cross-session memory and trust analysis for agents. Triggers on "au
 No MCP server — it's a CLI over a `.riggs/` store. Initialize once: `agent-riggs init`.
 
 - `agent-riggs brief` — full session briefing (what happened, patterns, risks)
-- `agent-riggs ingest` — pull session data from sibling tools (kibitzer, blq, jetsam, fledgling)
+- `agent-riggs ingest` — pull session data from sibling tools (kibitzer, blq, jetsam)
 - `agent-riggs status` — trust scores, mode, ratchet summary
 - `agent-riggs trust` — trust-score commands
 - `agent-riggs ratchet` — candidate patterns worth promoting to templates
