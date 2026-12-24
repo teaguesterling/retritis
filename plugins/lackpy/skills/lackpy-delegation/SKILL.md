@@ -92,12 +92,15 @@ lackpy --workspace "$REPO" -c "$INTENT"
 ```
 
 Omit `--profile`, or give the name of a `[profiles.NAME]` table (`model`, `mode`,
-`rules`) in `$REPO/.lackpy/config.toml`. Kit files and `--tools` are gone, so do not
-use `--profile none`, `lackpyctl profile create` or a `.lackpy/kits/*.kit` file: each
-is refused with "tool kits were removed". Measured on lackpy 0.16.1, with the rules
-tier and no model call: `-c` with no `--profile`, `--profile NAME` for a config table,
-`--workspace`, `--generate`, `--mode 1-shot`, `--timeout 30` and `lackpyctl init` all
-work. Check the forms against your own version with `lackpy --help`.
+`rules`) in `$REPO/.lackpy/config.toml`. Kit files and `--tools` are gone. Do not use
+`--profile none` or a `.lackpy/kits/*.kit` file: `--profile` refuses each with "tool
+kits were removed". Do not use `lackpyctl profile create` either: it exits 0 and
+writes a `.lackpy/kits/*.kit` file, and `--profile` then refuses that file.
+Measured on lackpy 0.16.1, with the rules tier and no model call: `-c` with no
+`--profile`, `--profile NAME` for a config table, `--workspace`, `--generate`,
+`--mode 1-shot`, `--timeout 30` and `lackpyctl init` all work. The retritis
+`local-model` extra installs lackpy 0.13, and these forms were not checked on it.
+Check the forms against your own version with `lackpy --help`.
 
 The plugin's `profiles/` folder holds kit files that this version refuses.
 
