@@ -13,8 +13,8 @@
     },
     "duckeye": {
       "source": "./plugins/duckeye",
-      "tree_sha256": "5f2933aa496dc5152d5e3c9493d87fae70234ce9a37d7501da7a39e04d5bf267",
-      "version": "0.19.0"
+      "tree_sha256": "ea1feb8b7289e39dcf1d45cf24bd3d61c5a77f6d9c087cbb883ae4b439a1e2db",
+      "version": "0.20.0"
     },
     "jetsam": {
       "source": "./plugins/jetsam",

@@ -9,7 +9,7 @@ description: >-
   YAML, TOML, XLSX, ZIP, git logs). Also activate when querying code by CSS
   selectors (-Q), or when the user mentions duckeye, dep, der, sitting_duck, or
   duck_block_utils.
-version: 0.28.0
+version: 0.29.0
 ---
 
 # duckeye — Terminal Document & Source AST Reader
@@ -37,6 +37,9 @@ duckeye -P 1-5 manual.pdf           # page range of a PDF
 duckeye main.py                     # render Python AST with syntax code blocks
 duckeye -n main.py                  # same, each line prefixed with its FILE line (cat -n)
 duckeye -n -Q 'return_statement' main.py   # statement matches, cited as file:line
+duckeye -d -c file_path,name -Q '.func:calls(NAME)' 'src/*.go'  # functions that call NAME, many files
+duckeye -d -c file_path,name -Q '.func:has(.call#NAME)' 'src/*.go'  # same, and the outer function of a closure
+# -d -Q on code already keeps file_path,name,type,start_line,end_line; -c '*' keeps all 28 columns
 cat FILE | duckeye -                # read from stdin (sniffs format, shebangs, & PDF magic)
 duckeye -f html page.txt            # override format detection
 duckeye -d -D FILE                  # -D undoes an earlier -d (e.g. set by der)
@@ -53,6 +56,11 @@ duckeye -t unparse -Q '.func' app.py   # source code rebuilt and formatted (-t u
 `-t unparse` is for source code only. A run on a file needs no writable temp folder; stdin and code files
 with no suffix still use one.
 
+- `:calls(NAME)` matches the bare name only. It does not know which module the name comes
+  from, so `a.NAME` and `b.NAME` both match. It names the innermost function: a call in a
+  closure gives the closure (empty name), and `:has(.call#NAME)` also gives the outer
+  function. NAME is not a glob. Which module a call resolves to is a sitting_duck question.
+
 ### Navigating & AST CSS Selectors
 
 ```sh
@@ -64,9 +72,15 @@ duckeye -Q '.class#Calculator' FILE # extract specific class & methods
 duckeye -Q '.func:async' FILE       # extract async functions
 duckeye -Q '.func[name^=test_]' FILE # extract test functions
 duckeye -T 'src/**/*.py'            # glob outline across multiple source files
-# Known issue (v0.28.0): use one file at a time; a glob mixes the outlines.
 duckeye -d 'data/*.parquet'         # aggregate raw data over multiple files
 ```
+
+**Many files: one call, not a loop.** FILE takes a glob or several paths
+(`duckeye -d -c file_path,element_type DIR/*.md`, or `duckeye -d a.md b.md`). Where the mode has a
+`file_path` column, `-c file_path,...` says which file each row came from. Measured on main:
+`-T` over a glob prints each file's outline one after the other, **without file names**, so use
+`-d -c file_path,name -Q '.func'` when you need to know the file. `-n -Q` over several files
+prints a heading per file.
 
 `-T`, `-S`, `-s`, `-d`, `-z`, and `-Z` are **mutually exclusive** (`-t` is not: it composes with `-S`/`-s`/`-Q`).
 Input files support glob patterns (e.g. `'src/**/*.rs'`, `'data/*.parquet'`).
@@ -102,7 +116,7 @@ duckeye -o install.txt -S Install FILE       # -o picks the destination
 Data files (`.parquet`, `.csv`, `.tsv`, `.json`, `.yaml`, `.toml`, `.xlsx`, `.zip`, `.git`) automatically default to raw table mode without needing `-d`!
 
 `-d` on a **document** gives that document's duck_blocks as rows — `kind`, `element_type`,
-`content`, `level`, `encoding`, `attributes`, `element_order` — which is how you query a
+`content`, `level`, `encoding`, `attributes`, `element_order`, `section` (the nearest heading above the row; NULL above the first) — which is how you query a
 page's structure with SQL rather than read it. `-z` and `-Z` read a document the same way,
 so `duckeye -z notes.md` summarizes those columns and `duckeye -Z notes.md` profiles them.
 `.pdf` under `-d` stays pages, not blocks.
@@ -117,7 +131,7 @@ duckeye -Z -w "category = 'tools'" products.parquet  # profile filtered subset
 der app.js                          # force raw AST table mode
 duckeye -d notes.md                 # a document's duck_blocks, one row per block
 duckeye -d -w "element_type = 'heading'" notes.md  # just its headings
-duckeye -d -Q '.call#eval' app.js   # query code AST nodes as table with line numbers & peek text
+duckeye -d -Q '.call#eval' app.js   # query code AST nodes: file_path, name, type, start_line, end_line (-c '*' for all 28 columns)
 duckeye config.yaml                 # YAML as data table
 duckeye spreadsheet.xlsx            # Excel spreadsheet
 duckeye -d report.pdf               # inspect PDF pages as data table
@@ -146,6 +160,22 @@ duckeye -E code:1 notes.md                          # a ```csv fence as rows
 duckeye -x -t json one-table.md                     # the document's only table
 cat page.html | duckeye -E table:1 -f html -        # stdin needs -f
 duckeye -d -Q table report.md                       # the table BLOCKS, one row each
+```
+
+Over many files, one call reads them all; do not loop. `-E table:N` unions the tables by
+column name and puts `file_path` first:
+
+```sh
+duckeye -E table:1 -t csv 'docs/*.md'               # file_path,k,v ... one row per table row
+duckeye -d -c file_path,element_type,content -w "element_type='heading'" 'docs/*.md'
+duckeye -n -Q '.call#print' 'src/*.py'              # a heading per file, then its matches
+```
+
+Under `-d`, `element_type='code'` holds inline code (`kind='inline'`) **and** code blocks
+(`kind='block'`). To count or list code blocks only, filter on both:
+
+```sh
+duckeye -d -c file_path,content -w "element_type='code' AND kind='block'" 'docs/*.md'
 ```
 
 `-x` refuses a selection holding more than one table: two tables have no shared columns.
@@ -380,7 +410,7 @@ The old socket, `DUCKEYE_LLM_API` and `DUCKEYE_TIINY_HOST` settings are gone. Wi
 
 | Variable | Purpose |
 |---|---|
-| `DUCKEYE_MOCK_ASTCSS` | Return this selector from `-F` without calling a model |
+| `DUCKEYE_MOCK_ASTCSS` | Return this selector from `-F` without calling a model; one selector per line, line N answers attempt N (the retry is attempt 2) |
 | `DUCKEYE_MOCK_RERANK` | Return this JSON score array from `-R` without calling a model |
 
 Useful for exercising `-F` / `-R` paths in a test with no model available; not for normal use.
